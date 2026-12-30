@@ -145,6 +145,14 @@ func Init(ctx context.Context, config types.Config, additionalAttrs ...any) (ret
 		}
 	}
 
+	// restore puts back the config and level a failed Init changed.
+	prevLogLevel, prevActive := logLevel.Level(), activeLevel.Load()
+	restore := func() {
+		lib.SetConfig(prevConfig)
+		logLevel.Set(prevLogLevel)
+		activeLevel.Store(prevActive)
+	}
+
 	// A *slog.LevelVar from the caller stays the live level, so changes to it apply to the logger.
 	level := logLevel
 	if userLevel, ok := lib.GetConfig().Level.(*slog.LevelVar); ok {
@@ -163,6 +171,7 @@ func Init(ctx context.Context, config types.Config, additionalAttrs ...any) (ret
 	case types.OutputConsole:
 		defaultHandler, err = modes.ConsoleMode(opts)
 		if err != nil {
+			restore()
 			return ctx, nil, &types.InitError{
 				Stage:  "handler_creation",
 				Cause:  err,
@@ -176,6 +185,7 @@ func Init(ctx context.Context, config types.Config, additionalAttrs ...any) (ret
 			fmt.Fprintf(os.Stderr, "WARNING: OTEL initialization failed (%v), falling back to console mode\n", err)
 			defaultHandler, err = modes.ConsoleMode(opts)
 			if err != nil {
+				restore()
 				return ctx, nil, &types.InitError{
 					Stage:  "handler_creation",
 					Cause:  fmt.Errorf("OTEL setup failed and console fallback also failed: %w", err),
@@ -186,6 +196,7 @@ func Init(ctx context.Context, config types.Config, additionalAttrs ...any) (ret
 	case types.OutputFanout:
 		consoleModeHandler, err := modes.ConsoleMode(opts)
 		if err != nil {
+			restore()
 			return ctx, nil, &types.InitError{
 				Stage:  "handler_creation",
 				Cause:  err,
@@ -205,6 +216,7 @@ func Init(ctx context.Context, config types.Config, additionalAttrs ...any) (ret
 			)
 		}
 	default:
+		restore()
 		return ctx, nil, &types.InitError{
 			Stage:  "validation",
 			Cause:  fmt.Errorf("invalid mode: %s. Valid options: [loggergo.Types.OutputConsole, loggergo.Types.OutputOtel, loggergo.Types.OutputFanout]", lib.GetConfig().Output),
