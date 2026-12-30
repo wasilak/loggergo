@@ -39,3 +39,14 @@ Temporary Items
 .ionide
 
 src/config.yml
+
+# Serena
+.serena/
+
+# AI/editor tooling
+.qwen/
+.spec-workflow/
+.zencoder/
+.vscode/
+.jit/
+.kiro/
