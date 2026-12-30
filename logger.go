@@ -22,8 +22,8 @@
 //	    ctx := context.Background()
 //	    config := loggergo.Config{
 //	        Level:  slog.LevelInfo,
-//	        Format: loggergo.LogFormatJSON,
-//	        Output: loggergo.OutputConsole,
+//	        Format: loggergo.Types.LogFormatJSON,
+//	        Output: loggergo.Types.OutputConsole,
 //	    }
 //	    ctx, logger, err := loggergo.Init(ctx, config)
 //	    if err != nil {
@@ -93,8 +93,8 @@ type Config = types.Config
 //
 //	config := loggergo.Config{
 //	    Level:  slog.LevelInfo,
-//	    Format: loggergo.LogFormatJSON,
-//	    Output: loggergo.OutputConsole,
+//	    Format: loggergo.Types.LogFormatJSON,
+//	    Output: loggergo.Types.OutputConsole,
 //	}
 //	ctx, logger, err := loggergo.Init(ctx, config)
 //	if err != nil {
@@ -195,7 +195,7 @@ func Init(ctx context.Context, config types.Config, additionalAttrs ...any) (ret
 	default:
 		return ctx, nil, &types.InitError{
 			Stage:  "validation",
-			Cause:  fmt.Errorf("invalid mode: %s. Valid options: [loggergo.OutputConsole, loggergo.OutputOtel, loggergo.OutputFanout]", lib.GetConfig().Output),
+			Cause:  fmt.Errorf("invalid mode: %s. Valid options: [loggergo.Types.OutputConsole, loggergo.Types.OutputOtel, loggergo.Types.OutputFanout]", lib.GetConfig().Output),
 			Config: cfg,
 		}
 	}

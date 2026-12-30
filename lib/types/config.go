@@ -105,8 +105,8 @@ func (e *InitError) Unwrap() error {
 //
 //	config := loggergo.Config{
 //	    Level:              slog.LevelDebug,
-//	    Format:             loggergo.LogFormatJSON,
-//	    Output:             loggergo.OutputConsole,
+//	    Format:             loggergo.Types.LogFormatJSON,
+//	    Output:             loggergo.Types.OutputConsole,
 //	    DevMode:            true,
 //	    DevFlavor:          loggergo.DevFlavorTint,
 //	    OutputStream:       os.Stdout,
@@ -119,20 +119,20 @@ func (e *InitError) Unwrap() error {
 //
 //	config := loggergo.Config{
 //	    Level:              slog.LevelInfo,
-//	    Output:             loggergo.OutputOtel,
+//	    Output:             loggergo.Types.OutputOtel,
 //	    OtelLoggerName:     "myapp/logger",
 //	    OtelServiceName:    "myapp",
 //	    OtelTracingEnabled: true,
 //	}
 type Config struct {
 	Level              slog.Leveler  `json:"level"`                // Level specifies the log level. Valid values are any of the slog.Level constants (e.g., slog.LevelInfo, slog.LevelError). Default: slog.LevelInfo.
-	Format             LogFormat     `json:"format"`               // Format specifies the log format. Valid values are loggergo.LogFormatText, loggergo.LogFormatJSON, and loggergo.LogFormatOtel. Default: loggergo.LogFormatJSON.
+	Format             LogFormat     `json:"format"`               // Format specifies the log format. Valid values are loggergo.Types.LogFormatText, loggergo.Types.LogFormatJSON, and loggergo.Types.LogFormatOtel. Default: loggergo.Types.LogFormatJSON.
 	DevMode            bool          `json:"dev_mode"`             // DevMode indicates whether the logger is running in development mode. Default: false. WARNING: When using MergeConfig, false will override true. To preserve a true value, explicitly set DevMode to true in the override config.
 	DevFlavor          DevFlavor     `json:"dev_flavor"`           // DevFlavor specifies the development flavor. Valid values are loggergo.DevFlavorTint, loggergo.DevFlavorSlogor, and loggergo.DevFlavorDevslog. Default: loggergo.DevFlavorTint.
 	OutputStream       io.Writer     `json:"output_stream"`        // OutputStream specifies the output stream for the logger. Default: os.Stdout.
 	OtelTracingEnabled bool          `json:"otel_enabled"`         // OtelTracingEnabled specifies whether OpenTelemetry support is enabled. Default: false (the zero value). A zero-value Config cannot enable it, set it to true explicitly. WARNING: When using MergeConfig, false will override true.
 	OtelLoggerName     string        `json:"otel_logger_name"`     // OtelLoggerName specifies the name of the logger for OpenTelemetry. Default: "my/pkg/name". Required when Output is OutputOtel or OutputFanout.
-	Output             OutputType    `json:"output"`               // Output specifies the type of output for the logger. Valid values are loggergo.OutputConsole, loggergo.OutputOtel, and loggergo.OutputFanout. Default: loggergo.OutputConsole.
+	Output             OutputType    `json:"output"`               // Output specifies the type of output for the logger. Valid values are loggergo.Types.OutputConsole, loggergo.Types.OutputOtel, and loggergo.Types.OutputFanout. Default: loggergo.Types.OutputConsole.
 	OtelServiceName    string        `json:"otel_service_name"`    // OtelServiceName specifies the service name for OpenTelemetry. Default: "my-service". Required when Output is OutputOtel or OutputFanout.
 	SetAsDefault       bool          `json:"set_as_default"`       // SetAsDefault specifies whether the logger should be set as the default logger. Default: false (the zero value). A zero-value Config does not replace slog.Default(), set it to true explicitly. WARNING: When using MergeConfig, false will override true.
 	ContextKeys        []interface{} `json:"context_keys"`         // ContextKeys specifies the keys to be added to log from context. Default: empty slice.

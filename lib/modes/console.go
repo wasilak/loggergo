@@ -29,7 +29,7 @@ func ConsoleMode(opts slog.HandlerOptions) (slog.Handler, error) {
 			return nil, err
 		}
 	default:
-		return nil, fmt.Errorf("unknown log format %q. Valid options: [loggergo.LogFormatJSON, loggergo.LogFormatText, loggergo.LogFormatOtel]", lib.GetConfig().Format)
+		return nil, fmt.Errorf("unknown log format %q. Valid options: [loggergo.Types.LogFormatJSON, loggergo.Types.LogFormatText, loggergo.Types.LogFormatOtel]", lib.GetConfig().Format)
 	}
 
 	if lib.GetConfig().OtelTracingEnabled {
