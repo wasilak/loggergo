@@ -40,6 +40,7 @@ import (
 	"fmt"
 	"os"
 	"sync"
+	"sync/atomic"
 
 	"log/slog"
 
@@ -51,6 +52,10 @@ import (
 )
 
 var logLevel = new(slog.LevelVar)
+
+// activeLevel is the LevelVar the handler uses: the one passed as Config.Level, or logLevel.
+// nil means logLevel.
+var activeLevel atomic.Pointer[slog.LevelVar]
 
 // initMu serializes Init. Building the effective config and creating the handler both
 // read the shared global config, so concurrent calls must not interleave.
@@ -140,10 +145,17 @@ func Init(ctx context.Context, config types.Config, additionalAttrs ...any) (ret
 		}
 	}
 
-	logLevel.Set(lib.GetConfig().Level.Level())
+	// A *slog.LevelVar from the caller stays the live level, so changes to it apply to the logger.
+	level := logLevel
+	if userLevel, ok := lib.GetConfig().Level.(*slog.LevelVar); ok {
+		level = userLevel
+	} else {
+		logLevel.Set(lib.GetConfig().Level.Level())
+	}
+	activeLevel.Store(level)
 
 	opts := slog.HandlerOptions{
-		Level:     logLevel,
+		Level:     level,
 		AddSource: lib.GetConfig().Level.Level() == slog.LevelDebug,
 	}
 
@@ -225,11 +237,17 @@ func Init(ctx context.Context, config types.Config, additionalAttrs ...any) (ret
 // atomic operations internally, making it safe to call Set() and Level() methods
 // from multiple goroutines simultaneously without additional synchronization.
 //
+// If Config.Level is a *slog.LevelVar, that variable is the live level and this function
+// returns it. Otherwise it returns the logger's own variable.
+//
 // Example usage:
 //
 //	levelVar := loggergo.GetLogLevelAccessor()
 //	levelVar.Set(slog.LevelDebug) // Thread-safe level change
 func GetLogLevelAccessor() *slog.LevelVar {
+	if level := activeLevel.Load(); level != nil {
+		return level
+	}
 	return logLevel
 }
 

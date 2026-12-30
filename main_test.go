@@ -88,11 +88,13 @@ func preserveGlobals(t *testing.T) {
 	t.Helper()
 	prevDefault := slog.Default()
 	prevLevel := logLevel.Level()
+	prevActive := activeLevel.Load()
 	prevCfg := lib.GetConfig()
 	t.Cleanup(func() {
 		_ = lib.Shutdown()
 		slog.SetDefault(prevDefault)
 		logLevel.Set(prevLevel)
+		activeLevel.Store(prevActive)
 		lib.SetConfig(prevCfg)
 	})
 }

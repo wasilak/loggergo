@@ -1249,3 +1249,30 @@ func TestInit_FailedValidationKeepsPreviousConfig(t *testing.T) {
 		t.Errorf("global config after failed Init: Level=%v ContextKeysDefault=%v, want the previous config", got.Level, got.ContextKeysDefault)
 	}
 }
+
+// A *slog.LevelVar passed as Config.Level stays the live level: changing it after Init
+// changes what the logger prints, and GetLogLevelAccessor returns that same variable.
+func TestInit_UserLevelVarIsTracked(t *testing.T) {
+	preserveGlobals(t)
+	var buf bytes.Buffer
+	userLevel := new(slog.LevelVar)
+	userLevel.Set(slog.LevelWarn)
+	_, logger, err := Init(t.Context(), types.Config{Level: userLevel, OutputStream: &buf})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	logger.Debug("before")
+	if bytes.Contains(buf.Bytes(), []byte("before")) {
+		t.Fatalf("debug logged at warn level: %s", buf.String())
+	}
+
+	userLevel.Set(slog.LevelDebug)
+	logger.Debug("after")
+	if !bytes.Contains(buf.Bytes(), []byte("after")) {
+		t.Errorf("Set on the user's LevelVar was not applied: %s", buf.String())
+	}
+	if GetLogLevelAccessor() != userLevel {
+		t.Error("GetLogLevelAccessor does not return the LevelVar from Config.Level")
+	}
+}

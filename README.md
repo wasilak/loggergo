@@ -174,6 +174,8 @@ levelVar.Set(slog.LevelWarn)
 logger.Info("This won't be logged anymore")
 ```
 
+If you pass your own `*slog.LevelVar` as `Config.Level`, it is the live level: changing it applies to the logger, and `GetLogLevelAccessor()` returns the same variable. With any other `Config.Level` value, `GetLogLevelAccessor()` returns the logger's own variable.
+
 ## Configuration Reference
 
 | Field | Type | Default | Description |
