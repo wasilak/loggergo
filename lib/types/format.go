@@ -28,7 +28,8 @@ func AllLogFormats() []LogFormat {
 }
 
 func LogFormatFromString(name string) LogFormat {
-	if strings.ToLower(name) == "plain" {
+	name = strings.ToLower(strings.TrimSpace(name))
+	if name == "plain" {
 		name = "text"
 	}
 	if v, ok := enum.FromString[LogFormat](name); ok {

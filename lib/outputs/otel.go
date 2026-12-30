@@ -2,7 +2,9 @@ package outputs
 
 import (
 	"context"
+	"io"
 	"log/slog"
+	"os"
 
 	"github.com/wasilak/loggergo/lib"
 	"go.opentelemetry.io/contrib/bridges/otelslog"
@@ -67,7 +69,12 @@ func SetupOtelFormat() (slog.Handler, error) {
 		return nil, err
 	}
 
-	exporter, err := stdoutlog.New()
+	// Write to the configured OutputStream; a nil stream falls back to os.Stdout.
+	var out io.Writer = os.Stdout
+	if w := lib.GetConfig().OutputStream; w != nil {
+		out = w
+	}
+	exporter, err := stdoutlog.New(stdoutlog.WithWriter(out))
 	if err != nil {
 		return nil, err
 	}

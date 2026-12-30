@@ -208,3 +208,24 @@ func TestOtelMode_InvalidTLSConfig(t *testing.T) {
 		t.Errorf("handler = %v, want nil on error", h)
 	}
 }
+
+func TestConsoleMode_UnknownFormat(t *testing.T) {
+	for _, tracing := range []bool{false, true} {
+		t.Run(map[bool]string{false: "no tracing", true: "tracing"}[tracing], func(t *testing.T) {
+			var buf bytes.Buffer
+			// The zero LogFormat is not one of json, text or otel.
+			setConfig(t, types.Config{Level: slog.LevelInfo, OutputStream: &buf, OtelTracingEnabled: tracing})
+
+			h, err := ConsoleMode(slog.HandlerOptions{Level: slog.LevelInfo})
+			if err == nil {
+				t.Fatal("ConsoleMode() error = nil, want error for unknown format")
+			}
+			if h != nil {
+				t.Errorf("handler = %v, want nil on error", h)
+			}
+			if !strings.Contains(err.Error(), "format") {
+				t.Errorf("error = %q, want it to mention the format", err)
+			}
+		})
+	}
+}

@@ -55,6 +55,10 @@ func TestLogFormatFromString(t *testing.T) {
 		{"otel", LogFormatOtel, false},
 		{"plain", LogFormatText, false},
 		{"PLAIN", LogFormatText, false},
+		{"JSON", LogFormatJSON, false},
+		{"Text", LogFormatText, false},
+		{"OTEL", LogFormatOtel, false},
+		{" json\n", LogFormatJSON, false},
 		{"bogus", LogFormatText, true},
 	}
 	for _, tt := range tests {

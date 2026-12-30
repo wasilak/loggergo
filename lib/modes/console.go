@@ -1,6 +1,7 @@
 package modes
 
 import (
+	"fmt"
 	"log/slog"
 
 	"github.com/wasilak/loggergo/lib"
@@ -17,19 +18,18 @@ func ConsoleMode(opts slog.HandlerOptions) (slog.Handler, error) {
 	var handler slog.Handler
 	var err error
 
-	if lib.GetConfig().Format == types.LogFormatOtel {
+	switch lib.GetConfig().Format {
+	case types.LogFormatOtel:
 		return outputs.SetupOtelFormat()
-	}
-
-	if lib.GetConfig().Format == types.LogFormatJSON {
+	case types.LogFormatJSON:
 		handler = slog.NewJSONHandler(lib.GetConfig().OutputStream, &opts)
-	}
-
-	if lib.GetConfig().Format == types.LogFormatText {
+	case types.LogFormatText:
 		handler, err = outputs.SetupPlainFormat(opts)
 		if err != nil {
 			return nil, err
 		}
+	default:
+		return nil, fmt.Errorf("unknown log format %q. Valid options: [loggergo.LogFormatJSON, loggergo.LogFormatText, loggergo.LogFormatOtel]", lib.GetConfig().Format)
 	}
 
 	if lib.GetConfig().OtelTracingEnabled {

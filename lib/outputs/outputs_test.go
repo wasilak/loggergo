@@ -5,8 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"log/slog"
-	"os"
-	"os/exec"
 	"slices"
 	"strings"
 	"testing"
@@ -27,45 +25,14 @@ func setConfig(t *testing.T, cfg types.Config) {
 	t.Cleanup(func() { lib.SetConfig(prev) })
 }
 
-// runOtelHelper re-executes the test binary so that SetupOtelFormat, which binds to the
-// real process stdout, can be observed without touching this process's file descriptors.
-// It returns the Body of every exported record plus the raw stdout.
-func runOtelHelper(t *testing.T, level slog.Level) (bodies []string, raw string) {
+// emitOtel runs SetupOtelFormat in-process with OutputStream set to a buffer and emits one
+// record per level. It returns the Body of every exported record plus the raw output.
+func emitOtel(t *testing.T, level slog.Level) (bodies []string, raw string) {
 	t.Helper()
-	cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestOtelHelperProcess$")
-	cmd.Env = append(os.Environ(), "LOGGERGO_OTEL_HELPER=1", "LOGGERGO_OTEL_LEVEL="+level.String())
-	var stdout, stderr bytes.Buffer
-	cmd.Stdout, cmd.Stderr = &stdout, &stderr
-	if err := cmd.Run(); err != nil {
-		t.Fatalf("helper process failed: %v\nstderr: %s\nstdout: %s", err, stderr.String(), stdout.String())
-	}
-	for line := range strings.Lines(stdout.String()) {
-		var rec struct {
-			Body     string
-			Resource map[string]any
-			Scope    struct{ Name string }
-		}
-		if err := json.Unmarshal([]byte(line), &rec); err != nil {
-			continue // go test prints PASS/ok lines around the JSON
-		}
-		if rec.Scope.Name != "test/logger" || rec.Resource["service.name"] != "svc-under-test" {
-			t.Errorf("record has wrong scope/resource: %s", line)
-		}
-		bodies = append(bodies, rec.Body)
-	}
-	return bodies, stdout.String()
-}
-
-// TestOtelHelperProcess is the child side of runOtelHelper; it is a no-op in a normal run.
-func TestOtelHelperProcess(t *testing.T) {
-	if os.Getenv("LOGGERGO_OTEL_HELPER") != "1" {
-		t.Skip("helper process only")
-	}
-	var level slog.Level
-	if err := level.UnmarshalText([]byte(os.Getenv("LOGGERGO_OTEL_LEVEL"))); err != nil {
-		t.Fatal(err)
-	}
-	lib.SetConfig(types.Config{Level: level, OtelLoggerName: "test/logger", OtelServiceName: "svc-under-test"})
+	var buf bytes.Buffer
+	setConfig(t, types.Config{
+		Level: level, OtelLoggerName: "test/logger", OtelServiceName: "svc-under-test", OutputStream: &buf,
+	})
 	h, err := SetupOtelFormat()
 	if err != nil {
 		t.Fatal(err)
@@ -75,6 +42,22 @@ func TestOtelHelperProcess(t *testing.T) {
 	l.Info("m-info", "answer", 42)
 	l.Warn("m-warn")
 	l.Error("m-error")
+
+	for line := range strings.Lines(buf.String()) {
+		var rec struct {
+			Body     string
+			Resource map[string]any
+			Scope    struct{ Name string }
+		}
+		if err := json.Unmarshal([]byte(line), &rec); err != nil {
+			t.Fatalf("line is not JSON: %v: %q", err, line)
+		}
+		if rec.Scope.Name != "test/logger" || rec.Resource["service.name"] != "svc-under-test" {
+			t.Errorf("record has wrong scope/resource: %s", line)
+		}
+		bodies = append(bodies, rec.Body)
+	}
+	return bodies, buf.String()
 }
 
 func TestSetupPlainFormat(t *testing.T) {
@@ -221,8 +204,8 @@ func splitFields(s string) []string {
 	return out
 }
 
-func TestSetupOtelFormat_ExportsToStdout(t *testing.T) {
-	bodies, raw := runOtelHelper(t, slog.LevelInfo)
+func TestSetupOtelFormat_ExportsToOutputStream(t *testing.T) {
+	bodies, raw := emitOtel(t, slog.LevelInfo)
 	if !slices.Equal(bodies, []string{"m-info", "m-warn", "m-error"}) {
 		t.Errorf("exported bodies = %v, want [m-info m-warn m-error]\nstdout:\n%s", bodies, raw)
 	}
@@ -244,8 +227,7 @@ func TestSetupOtelFormat_LevelFilter(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.level.String(), func(t *testing.T) {
-			t.Parallel()
-			bodies, raw := runOtelHelper(t, tt.level)
+			bodies, raw := emitOtel(t, tt.level)
 			if !slices.Equal(bodies, tt.want) {
 				t.Errorf("exported bodies = %v, want %v\nstdout:\n%s", bodies, tt.want, raw)
 			}
@@ -319,8 +301,7 @@ func TestLevelFilterProcessor_Delegates(t *testing.T) {
 	}
 }
 
-// TestSetupOtelFormat_Enabled exercises SetupOtelFormat in-process without emitting records
-// (the exporter is bound to the real stdout; emission is covered through runOtelHelper).
+// TestSetupOtelFormat_Enabled checks the level filter through Enabled, without emitting records.
 func TestSetupOtelFormat_Enabled(t *testing.T) {
 	setConfig(t, types.Config{Level: slog.LevelWarn, OtelLoggerName: "l", OtelServiceName: "s"})
 
@@ -340,5 +321,13 @@ func TestSetupOtelFormat_Enabled(t *testing.T) {
 		if got := h.Enabled(t.Context(), tt.level); got != tt.want {
 			t.Errorf("Enabled(%v) = %v, want %v", tt.level, got, tt.want)
 		}
+	}
+}
+
+func TestSetupOtelFormat_NilOutputStreamFallsBackToStdout(t *testing.T) {
+	setConfig(t, types.Config{Level: slog.LevelInfo, OtelLoggerName: "l", OtelServiceName: "s"})
+	h, err := SetupOtelFormat()
+	if err != nil || h == nil {
+		t.Fatalf("SetupOtelFormat() = %v, %v; want a handler with a nil OutputStream", h, err)
 	}
 }

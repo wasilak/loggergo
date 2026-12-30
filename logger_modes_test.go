@@ -7,8 +7,6 @@ import (
 	"errors"
 	"io"
 	"log/slog"
-	"os"
-	"os/exec"
 	"slices"
 	"strings"
 	"testing"
@@ -262,41 +260,12 @@ func TestInit_ReturnsInitErrorOnInvalidConfig(t *testing.T) {
 	}
 }
 
-// TestInit_OtelFormatStdout covers Format=otel, whose exporter is bound to the real process
-// stdout, by re-running the test binary and reading the child's stdout.
-func TestInit_OtelFormatStdout(t *testing.T) {
-	cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestInitOtelFormatHelper$")
-	cmd.Env = append(os.Environ(), "LOGGERGO_OTEL_FORMAT_HELPER=1")
-	var stdout, stderr bytes.Buffer
-	cmd.Stdout, cmd.Stderr = &stdout, &stderr
-	if err := cmd.Run(); err != nil {
-		t.Fatalf("helper failed: %v\nstderr: %s", err, stderr.String())
-	}
-	var bodies []string
-	for line := range strings.Lines(stdout.String()) {
-		var rec struct {
-			Body     string
-			Resource map[string]any
-		}
-		if json.Unmarshal([]byte(line), &rec) != nil {
-			continue
-		}
-		if rec.Resource["service.name"] != "fmt-service" {
-			t.Errorf("service.name = %v, want fmt-service", rec.Resource["service.name"])
-		}
-		bodies = append(bodies, rec.Body)
-	}
-	if len(bodies) != 1 || bodies[0] != "otel-format-info" {
-		t.Errorf("exported bodies = %v, want [otel-format-info]\nstdout:\n%s", bodies, stdout.String())
-	}
-}
-
-func TestInitOtelFormatHelper(t *testing.T) {
-	if os.Getenv("LOGGERGO_OTEL_FORMAT_HELPER") != "1" {
-		t.Skip("helper process only")
-	}
+// TestInit_OtelFormatOutputStream covers Format=otel, which must honour Config.OutputStream.
+func TestInit_OtelFormatOutputStream(t *testing.T) {
+	preserveGlobals(t)
+	var buf bytes.Buffer
 	_, logger, err := Init(t.Context(), types.Config{
-		Level: slog.LevelInfo, Format: types.LogFormatOtel, Output: types.OutputConsole,
+		Level: slog.LevelInfo, Format: types.LogFormatOtel, Output: types.OutputConsole, OutputStream: &buf,
 		OtelLoggerName: "fmt/logger", OtelServiceName: "fmt-service",
 	})
 	if err != nil {
@@ -304,6 +273,24 @@ func TestInitOtelFormatHelper(t *testing.T) {
 	}
 	logger.Debug("otel-format-debug")
 	logger.Info("otel-format-info")
+
+	var bodies []string
+	for line := range strings.Lines(buf.String()) {
+		var rec struct {
+			Body     string
+			Resource map[string]any
+		}
+		if err := json.Unmarshal([]byte(line), &rec); err != nil {
+			t.Fatalf("line is not JSON: %v: %q", err, line)
+		}
+		if rec.Resource["service.name"] != "fmt-service" {
+			t.Errorf("service.name = %v, want fmt-service", rec.Resource["service.name"])
+		}
+		bodies = append(bodies, rec.Body)
+	}
+	if !slices.Equal(bodies, []string{"otel-format-info"}) {
+		t.Errorf("exported bodies = %v, want [otel-format-info]\noutput:\n%s", bodies, buf.String())
+	}
 }
 
 func TestShutdown_RunsCleanupsLIFOAndJoinsErrors(t *testing.T) {
@@ -400,5 +387,57 @@ func TestTypesFacade(t *testing.T) {
 	}
 	if got := len(Types.AllOutputTypes()); got != 3 {
 		t.Errorf("AllOutputTypes len = %d, want 3", got)
+	}
+}
+
+func TestInit_AdditionalAttrs(t *testing.T) {
+	tests := []struct {
+		name   string
+		format types.LogFormat
+		output types.OutputType
+	}{
+		{"json", types.LogFormatJSON, types.OutputConsole},
+		{"text", types.LogFormatText, types.OutputConsole},
+		{"otel format", types.LogFormatOtel, types.OutputConsole},
+		{"fanout json", types.LogFormatJSON, types.OutputFanout},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			preserveGlobals(t)
+			var buf bytes.Buffer
+			_, logger, err := Init(t.Context(), types.Config{
+				Level: slog.LevelInfo, Format: tt.format, Output: tt.output, OutputStream: &buf,
+				OtelLoggerName: "attrs/logger", OtelServiceName: "attrs-service",
+			}, "extra_key", "extra_value", slog.Int("extra_int", 7))
+			if err != nil {
+				t.Fatalf("Init() error = %v", err)
+			}
+			logger.Info("attrs-message")
+			out := buf.String()
+			for _, want := range []string{"extra_key", "extra_value", "extra_int"} {
+				if !strings.Contains(out, want) {
+					t.Errorf("output missing %q:\n%s", want, out)
+				}
+			}
+		})
+	}
+}
+
+func TestInit_NoAdditionalAttrs(t *testing.T) {
+	preserveGlobals(t)
+	var buf bytes.Buffer
+	_, logger, err := Init(t.Context(), types.Config{
+		Level: slog.LevelInfo, Format: types.LogFormatJSON, Output: types.OutputConsole, OutputStream: &buf,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	logger.Info("plain")
+	var rec map[string]any
+	if err := json.Unmarshal(buf.Bytes(), &rec); err != nil {
+		t.Fatalf("output not JSON: %v: %q", err, buf.String())
+	}
+	if len(rec) != 3 { // time, level, msg only
+		t.Errorf("unexpected record fields: %v", rec)
 	}
 }

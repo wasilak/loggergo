@@ -194,10 +194,9 @@ func Init(ctx context.Context, config types.Config, additionalAttrs ...any) (ret
 
 	logger := slog.New(defaultHandler)
 
-	// The code below is iterating over the `additionalAttrs` slice and calling the `With` method on the default logger for
-	// each element in the slice.
-	for _, v := range additionalAttrs {
-		logger.With(v)
+	// additionalAttrs are key/value pairs (or slog.Attr values) added to every log entry.
+	if len(additionalAttrs) > 0 {
+		logger = logger.With(additionalAttrs...)
 	}
 
 	if lib.GetConfig().SetAsDefault {

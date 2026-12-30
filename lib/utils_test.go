@@ -90,7 +90,10 @@ func TestLogFormatFromString(t *testing.T) {
 		{"json format", "json", types.LogFormatJSON},
 		{"text format", "text", types.LogFormatText},
 		{"otel format", "otel", types.LogFormatOtel},
-		{"uppercase defaults to text", "JSON", types.LogFormatText},
+		{"uppercase json", "JSON", types.LogFormatJSON},
+		{"mixed case text", "Text", types.LogFormatText},
+		{"uppercase otel", "OTEL", types.LogFormatOtel},
+		{"padded input", " otel ", types.LogFormatOtel},
 		{"empty string defaults to text", "", types.LogFormatText},
 		{"invalid format defaults to text", "invalid", types.LogFormatText},
 	}
