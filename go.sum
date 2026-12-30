@@ -258,8 +258,8 @@ github.com/stretchr/testify v1.7.0/go.mod h1:6Fq8oRcR53rry900zMqJjRRixrwX3KX962/
 github.com/stretchr/testify v1.12.1 h1:EuwCh5fleGS7H32xRwO3wRGT7DxrDhLAT6FF8MpWDWE=
 github.com/stretchr/testify v1.12.1/go.mod h1:MDEgiDPPsNp5cuIrHPPCyornHKgEVbtFUmoNlxoYthg=
 github.com/subosito/gotenv v1.2.0/go.mod h1:N0PQaV/YGNqwC0u51sEeR/aUtSLEXKX9iv69rRypqCw=
-github.com/wasilak/otelgo v1.5.1 h1:4nHVhxAo3ESx6wU5+vDhS02lAzllydGM48vzeWv5Wbc=
-github.com/wasilak/otelgo v1.5.1/go.mod h1:8tv+FKO0GlHh+wAfvrhKauxeYVPQEF5Xqp4zvbviMH8=
+github.com/wasilak/otelgo v1.7.0 h1:4TfIYtVL5nhkFY4Js17QaksipcjP9by0aQZinnAiLlA=
+github.com/wasilak/otelgo v1.7.0/go.mod h1:8tv+FKO0GlHh+wAfvrhKauxeYVPQEF5Xqp4zvbviMH8=
 github.com/xybor-x/enum v1.4.0 h1:Bcv9amQlSsz+EDJW9feiDxCzzUkP1Bv2Lzwx1BGvGeU=
 github.com/xybor-x/enum v1.4.0/go.mod h1:cBN02xug2E1c3UJjZsF5eBg71usBXxX2ePFUFNOFs9o=
 github.com/yuin/goldmark v1.1.25/go.mod h1:3hX8gzYuyVAZsxl0MRgGTJEmQBFcNTphYh9decYSb74=
