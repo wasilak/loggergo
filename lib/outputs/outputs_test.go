@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"io"
 	"log/slog"
+	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -325,9 +327,32 @@ func TestSetupOtelFormat_Enabled(t *testing.T) {
 }
 
 func TestSetupOtelFormat_NilOutputStreamFallsBackToStdout(t *testing.T) {
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatalf("os.Pipe() error = %v", err)
+	}
+	prevStdout := os.Stdout
+	os.Stdout = w
+	t.Cleanup(func() {
+		os.Stdout = prevStdout
+		r.Close()
+		w.Close()
+	})
+
 	setConfig(t, types.Config{Level: slog.LevelInfo, OtelLoggerName: "l", OtelServiceName: "s"})
 	h, err := SetupOtelFormat()
 	if err != nil || h == nil {
 		t.Fatalf("SetupOtelFormat() = %v, %v; want a handler with a nil OutputStream", h, err)
+	}
+	slog.New(h).Info("to-stdout")
+
+	// Close the write end so the read below sees EOF once the record is flushed.
+	w.Close()
+	out, err := io.ReadAll(r)
+	if err != nil {
+		t.Fatalf("reading pipe: %v", err)
+	}
+	if !strings.Contains(string(out), "to-stdout") {
+		t.Errorf("os.Stdout received %q, want it to contain the emitted record", out)
 	}
 }

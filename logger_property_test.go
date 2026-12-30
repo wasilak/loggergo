@@ -1,11 +1,14 @@
 package loggergo
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 
@@ -355,6 +358,9 @@ func TestProperty_ConcurrentInitializationSafety(t *testing.T) {
 			var errorCount int
 			var errorMu sync.Mutex
 
+			// Each goroutine gets its own stream so cross-talk between Init calls is detectable.
+			buffers := make([]bytes.Buffer, numGoroutines)
+
 			// Launch concurrent Init calls
 			done := make(chan bool, numGoroutines)
 			for i := range numGoroutines {
@@ -375,7 +381,7 @@ func TestProperty_ConcurrentInitializationSafety(t *testing.T) {
 						Format:       types.LogFormatJSON,
 						Output:       types.OutputConsole,
 						SetAsDefault: false,
-						OutputStream: io.Discard,
+						OutputStream: &buffers[id],
 					}
 
 					_, logger, err := Init(ctx, config)
@@ -397,9 +403,24 @@ func TestProperty_ConcurrentInitializationSafety(t *testing.T) {
 				<-done
 			}
 
-			// The test passes if no panics occurred
-			// Some errors are acceptable (e.g., if Init has internal state that prevents concurrent calls)
-			// but panics are not acceptable
+			if errorCount != 0 {
+				t.Errorf("Init returned %d errors, want 0", errorCount)
+				return false
+			}
+
+			// Every goroutine's output must land in its own stream and nowhere else.
+			for i := range buffers {
+				out := buffers[i].String()
+				if got := strings.Count(out, "test message"); got != 1 {
+					t.Errorf("stream %d received %d records, want 1: %q", i, got, out)
+					return false
+				}
+				if want := fmt.Sprintf(`"goroutine":%d}`, i); !strings.Contains(out, want) {
+					t.Errorf("stream %d output %q does not contain %s", i, out, want)
+					return false
+				}
+			}
+
 			return !panicked
 		},
 		gen.IntRange(1, 20),

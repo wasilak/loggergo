@@ -39,6 +39,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"sync"
 
 	"log/slog"
 
@@ -50,6 +51,10 @@ import (
 )
 
 var logLevel = new(slog.LevelVar)
+
+// initMu serializes Init. Building the effective config and creating the handler both
+// read the shared global config, so concurrent calls must not interleave.
+var initMu sync.Mutex
 
 // Config represents the configuration options for the logger.
 // It is an alias for types.Config and is exported for external usage.
@@ -112,6 +117,9 @@ func Init(ctx context.Context, config types.Config, additionalAttrs ...any) (ret
 			fmt.Fprintf(os.Stderr, "PANIC recovered in Init(): %v\n", r)
 		}
 	}()
+
+	initMu.Lock()
+	defer initMu.Unlock()
 
 	var defaultHandler slog.Handler
 	var err error
