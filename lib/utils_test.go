@@ -32,13 +32,13 @@ func TestDevFlavorFromString(t *testing.T) {
 
 			// Verify they produce the same result
 			if deprecatedResult != newResult {
-				t.Errorf("DevFlavorFromString(%q) = %v, want %v (from types.DevFlavorFromString)", 
+				t.Errorf("DevFlavorFromString(%q) = %v, want %v (from types.DevFlavorFromString)",
 					tt.input, deprecatedResult, newResult)
 			}
 
 			// Verify expected result
 			if deprecatedResult != tt.expected {
-				t.Errorf("DevFlavorFromString(%q) = %v, want %v", 
+				t.Errorf("DevFlavorFromString(%q) = %v, want %v",
 					tt.input, deprecatedResult, tt.expected)
 			}
 		})
@@ -68,13 +68,13 @@ func TestLogLevelFromString(t *testing.T) {
 
 			// Verify they produce the same result
 			if deprecatedResult != newResult {
-				t.Errorf("LogLevelFromString(%q) = %v, want %v (from types.LogLevelFromString)", 
+				t.Errorf("LogLevelFromString(%q) = %v, want %v (from types.LogLevelFromString)",
 					tt.input, deprecatedResult, newResult)
 			}
 
 			// Verify expected result
 			if deprecatedResult != tt.expected {
-				t.Errorf("LogLevelFromString(%q) = %v, want %v", 
+				t.Errorf("LogLevelFromString(%q) = %v, want %v",
 					tt.input, deprecatedResult, tt.expected)
 			}
 		})
@@ -104,13 +104,13 @@ func TestLogFormatFromString(t *testing.T) {
 
 			// Verify they produce the same result
 			if deprecatedResult != newResult {
-				t.Errorf("LogFormatFromString(%q) = %v, want %v (from types.LogFormatFromString)", 
+				t.Errorf("LogFormatFromString(%q) = %v, want %v (from types.LogFormatFromString)",
 					tt.input, deprecatedResult, newResult)
 			}
 
 			// Verify expected result
 			if deprecatedResult != tt.expected {
-				t.Errorf("LogFormatFromString(%q) = %v, want %v", 
+				t.Errorf("LogFormatFromString(%q) = %v, want %v",
 					tt.input, deprecatedResult, tt.expected)
 			}
 		})
@@ -140,13 +140,13 @@ func TestOutputTypeFromString(t *testing.T) {
 
 			// Verify they produce the same result
 			if deprecatedResult != newResult {
-				t.Errorf("OutputTypeFromString(%q) = %v, want %v (from types.OutputTypeFromString)", 
+				t.Errorf("OutputTypeFromString(%q) = %v, want %v (from types.OutputTypeFromString)",
 					tt.input, deprecatedResult, newResult)
 			}
 
 			// Verify expected result
 			if deprecatedResult != tt.expected {
-				t.Errorf("OutputTypeFromString(%q) = %v, want %v", 
+				t.Errorf("OutputTypeFromString(%q) = %v, want %v",
 					tt.input, deprecatedResult, tt.expected)
 			}
 		})

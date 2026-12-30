@@ -12,10 +12,10 @@ import (
 func TestContextHandler_NilContext(t *testing.T) {
 	var buf bytes.Buffer
 	handler := slog.NewJSONHandler(&buf, &slog.HandlerOptions{})
-	contextHandler := NewCustomContextAttributeHandler(handler, []interface{}{"key1"}, "default")
+	contextHandler := NewCustomContextAttributeHandler(handler, []any{"key1"}, "default")
 
 	logger := slog.New(contextHandler)
-	
+
 	// Pass nil context - should not panic
 	logger.Info("test message")
 
@@ -25,7 +25,7 @@ func TestContextHandler_NilContext(t *testing.T) {
 	}
 
 	// Parse the JSON output
-	var logEntry map[string]interface{}
+	var logEntry map[string]any
 	if err := json.Unmarshal(buf.Bytes(), &logEntry); err != nil {
 		t.Fatalf("Failed to parse log output: %v", err)
 	}
@@ -40,15 +40,15 @@ func TestContextHandler_NilContext(t *testing.T) {
 func TestContextHandler_MissingContextKeys(t *testing.T) {
 	tests := []struct {
 		name         string
-		contextKeys  []interface{}
-		defaultValue interface{}
+		contextKeys  []any
+		defaultValue any
 		wantKey      string
-		wantValue    interface{}
+		wantValue    any
 		wantPresent  bool
 	}{
 		{
 			name:         "missing key with default",
-			contextKeys:  []interface{}{"missingKey"},
+			contextKeys:  []any{"missingKey"},
 			defaultValue: "default",
 			wantKey:      "missingKey",
 			wantValue:    "default",
@@ -56,7 +56,7 @@ func TestContextHandler_MissingContextKeys(t *testing.T) {
 		},
 		{
 			name:         "missing key without default",
-			contextKeys:  []interface{}{"missingKey"},
+			contextKeys:  []any{"missingKey"},
 			defaultValue: nil,
 			wantKey:      "missingKey",
 			wantPresent:  false,
@@ -70,11 +70,11 @@ func TestContextHandler_MissingContextKeys(t *testing.T) {
 			contextHandler := NewCustomContextAttributeHandler(handler, tt.contextKeys, tt.defaultValue)
 
 			logger := slog.New(contextHandler)
-			ctx := context.Background()
+			ctx := t.Context()
 			logger.InfoContext(ctx, "test message")
 
 			// Parse the JSON output
-			var logEntry map[string]interface{}
+			var logEntry map[string]any
 			if err := json.Unmarshal(buf.Bytes(), &logEntry); err != nil {
 				t.Fatalf("Failed to parse log output: %v", err)
 			}
@@ -96,9 +96,9 @@ func TestContextHandler_MissingContextKeys(t *testing.T) {
 func TestContextHandler_NilContextValues(t *testing.T) {
 	tests := []struct {
 		name         string
-		contextValue interface{}
-		defaultValue interface{}
-		wantValue    interface{}
+		contextValue any
+		defaultValue any
+		wantValue    any
 		wantPresent  bool
 	}{
 		{
@@ -120,14 +120,14 @@ func TestContextHandler_NilContextValues(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			var buf bytes.Buffer
 			handler := slog.NewJSONHandler(&buf, &slog.HandlerOptions{})
-			contextHandler := NewCustomContextAttributeHandler(handler, []interface{}{"key1"}, tt.defaultValue)
+			contextHandler := NewCustomContextAttributeHandler(handler, []any{"key1"}, tt.defaultValue)
 
 			logger := slog.New(contextHandler)
 			ctx := context.WithValue(context.Background(), "key1", tt.contextValue)
 			logger.InfoContext(ctx, "test message")
 
 			// Parse the JSON output
-			var logEntry map[string]interface{}
+			var logEntry map[string]any
 			if err := json.Unmarshal(buf.Bytes(), &logEntry); err != nil {
 				t.Fatalf("Failed to parse log output: %v", err)
 			}
@@ -150,7 +150,7 @@ func TestContextHandler_VariousValueTypes(t *testing.T) {
 	tests := []struct {
 		name  string
 		key   string
-		value interface{}
+		value any
 	}{
 		{
 			name:  "string value",
@@ -193,14 +193,14 @@ func TestContextHandler_VariousValueTypes(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			var buf bytes.Buffer
 			handler := slog.NewJSONHandler(&buf, &slog.HandlerOptions{})
-			contextHandler := NewCustomContextAttributeHandler(handler, []interface{}{tt.key}, nil)
+			contextHandler := NewCustomContextAttributeHandler(handler, []any{tt.key}, nil)
 
 			logger := slog.New(contextHandler)
 			ctx := context.WithValue(context.Background(), tt.key, tt.value)
 			logger.InfoContext(ctx, "test message")
 
 			// Parse the JSON output
-			var logEntry map[string]interface{}
+			var logEntry map[string]any
 			if err := json.Unmarshal(buf.Bytes(), &logEntry); err != nil {
 				t.Fatalf("Failed to parse log output: %v", err)
 			}
@@ -217,14 +217,14 @@ func TestContextHandler_VariousValueTypes(t *testing.T) {
 func TestContextHandler_MultipleKeys(t *testing.T) {
 	var buf bytes.Buffer
 	handler := slog.NewJSONHandler(&buf, &slog.HandlerOptions{})
-	
-	keys := []interface{}{"key1", "key2", "key3"}
+
+	keys := []any{"key1", "key2", "key3"}
 	contextHandler := NewCustomContextAttributeHandler(handler, keys, "default")
 
 	logger := slog.New(contextHandler)
-	
+
 	// Create context with some keys present, some missing
-	ctx := context.Background()
+	ctx := t.Context()
 	ctx = context.WithValue(ctx, "key1", "value1")
 	ctx = context.WithValue(ctx, "key3", "value3")
 	// key2 is missing
@@ -232,7 +232,7 @@ func TestContextHandler_MultipleKeys(t *testing.T) {
 	logger.InfoContext(ctx, "test message")
 
 	// Parse the JSON output
-	var logEntry map[string]interface{}
+	var logEntry map[string]any
 	if err := json.Unmarshal(buf.Bytes(), &logEntry); err != nil {
 		t.Fatalf("Failed to parse log output: %v", err)
 	}
@@ -257,14 +257,14 @@ func TestContextHandler_MultipleKeys(t *testing.T) {
 func TestContextHandler_EmptyKeys(t *testing.T) {
 	var buf bytes.Buffer
 	handler := slog.NewJSONHandler(&buf, &slog.HandlerOptions{})
-	contextHandler := NewCustomContextAttributeHandler(handler, []interface{}{}, nil)
+	contextHandler := NewCustomContextAttributeHandler(handler, []any{}, nil)
 
 	logger := slog.New(contextHandler)
 	ctx := context.WithValue(context.Background(), "someKey", "someValue")
 	logger.InfoContext(ctx, "test message")
 
 	// Parse the JSON output
-	var logEntry map[string]interface{}
+	var logEntry map[string]any
 	if err := json.Unmarshal(buf.Bytes(), &logEntry); err != nil {
 		t.Fatalf("Failed to parse log output: %v", err)
 	}

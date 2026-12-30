@@ -23,32 +23,32 @@ func TestProperty_ThreadSafeConfigurationAccess(t *testing.T) {
 		func(configs []types.Config) bool {
 			// Reset to a known state
 			InitConfig()
-			
+
 			var wg sync.WaitGroup
 			numGoroutines := 10
-			
+
 			// Launch multiple goroutines that read and write config concurrently
-			for i := 0; i < numGoroutines; i++ {
+			for i := range numGoroutines {
 				wg.Add(1)
 				go func(idx int) {
 					defer wg.Done()
-					
+
 					// Perform multiple operations
-					for j := 0; j < 10; j++ {
+					for j := range 10 {
 						// Write operation
 						if idx%2 == 0 && len(configs) > 0 {
 							configIdx := (idx + j) % len(configs)
 							SetConfig(configs[configIdx])
 						}
-						
+
 						// Read operation
 						_ = GetConfig()
 					}
 				}(i)
 			}
-			
+
 			wg.Wait()
-			
+
 			// If we get here without a race, the test passes
 			return true
 		},
@@ -75,7 +75,7 @@ func genValidConfig() gopter.Gen {
 		genOutput(),
 		gen.AlphaString(),
 		gen.Bool(),
-	).Map(func(values []interface{}) types.Config {
+	).Map(func(values []any) types.Config {
 		output := values[6].(types.OutputType)
 		config := types.Config{
 			Level:              values[0].(slog.Leveler),
@@ -87,10 +87,10 @@ func genValidConfig() gopter.Gen {
 			Output:             output,
 			OtelServiceName:    values[7].(string),
 			SetAsDefault:       values[8].(bool),
-			ContextKeys:        []interface{}{},
+			ContextKeys:        []any{},
 			ContextKeysDefault: nil,
 		}
-		
+
 		// Ensure OTEL fields are set for OTEL/Fanout modes
 		if output.String() == types.OutputOtel.String() || output.String() == types.OutputFanout.String() {
 			if config.OtelLoggerName == "" {
@@ -100,7 +100,7 @@ func genValidConfig() gopter.Gen {
 				config.OtelServiceName = "test-service"
 			}
 		}
-		
+
 		return config
 	})
 }
@@ -154,10 +154,10 @@ func TestProperty_ConfigurationRoundTrip(t *testing.T) {
 		func(config types.Config) bool {
 			// Set the config
 			SetConfig(config)
-			
+
 			// Get the config back
 			retrieved := GetConfig()
-			
+
 			// Compare all fields
 			return configsEqual(config, retrieved)
 		},
@@ -179,13 +179,13 @@ func TestProperty_ConfigurationMergeConsistency(t *testing.T) {
 		func(base, override types.Config) bool {
 			// Set the base config
 			SetConfig(base)
-			
+
 			// Merge with override
 			result := MergeConfig(override)
-			
+
 			// Verify merge precedence rules:
 			// Non-zero values in override should replace base values
-			
+
 			// Enum fields: non-zero override values should be used
 			if override.Format != (types.LogFormat{}) {
 				if result.Format.String() != override.Format.String() {
@@ -196,7 +196,7 @@ func TestProperty_ConfigurationMergeConsistency(t *testing.T) {
 					return false
 				}
 			}
-			
+
 			if override.DevFlavor != (types.DevFlavor{}) {
 				if result.DevFlavor.String() != override.DevFlavor.String() {
 					return false
@@ -206,7 +206,7 @@ func TestProperty_ConfigurationMergeConsistency(t *testing.T) {
 					return false
 				}
 			}
-			
+
 			if override.Output != (types.OutputType{}) {
 				if result.Output.String() != override.Output.String() {
 					return false
@@ -216,7 +216,7 @@ func TestProperty_ConfigurationMergeConsistency(t *testing.T) {
 					return false
 				}
 			}
-			
+
 			// Pointer fields: non-nil override values should be used
 			if override.Level != nil {
 				if result.Level == nil || result.Level.Level() != override.Level.Level() {
@@ -229,7 +229,7 @@ func TestProperty_ConfigurationMergeConsistency(t *testing.T) {
 					}
 				}
 			}
-			
+
 			// String fields: non-empty override values should be used
 			if override.OtelLoggerName != "" {
 				if result.OtelLoggerName != override.OtelLoggerName {
@@ -240,7 +240,7 @@ func TestProperty_ConfigurationMergeConsistency(t *testing.T) {
 					return false
 				}
 			}
-			
+
 			if override.OtelServiceName != "" {
 				if result.OtelServiceName != override.OtelServiceName {
 					return false
@@ -250,7 +250,7 @@ func TestProperty_ConfigurationMergeConsistency(t *testing.T) {
 					return false
 				}
 			}
-			
+
 			// Boolean fields: override if different from base
 			// This allows false to override true
 			if override.DevMode != base.DevMode {
@@ -262,7 +262,7 @@ func TestProperty_ConfigurationMergeConsistency(t *testing.T) {
 					return false
 				}
 			}
-			
+
 			if override.OtelTracingEnabled != base.OtelTracingEnabled {
 				if result.OtelTracingEnabled != override.OtelTracingEnabled {
 					return false
@@ -272,7 +272,7 @@ func TestProperty_ConfigurationMergeConsistency(t *testing.T) {
 					return false
 				}
 			}
-			
+
 			if override.SetAsDefault != base.SetAsDefault {
 				if result.SetAsDefault != override.SetAsDefault {
 					return false
@@ -282,7 +282,7 @@ func TestProperty_ConfigurationMergeConsistency(t *testing.T) {
 					return false
 				}
 			}
-			
+
 			// Slice fields: non-empty override values should be used
 			if len(override.ContextKeys) > 0 {
 				if len(result.ContextKeys) != len(override.ContextKeys) {
@@ -298,7 +298,7 @@ func TestProperty_ConfigurationMergeConsistency(t *testing.T) {
 					return false
 				}
 			}
-			
+
 			// Interface fields: non-nil override values should be used
 			if override.ContextKeysDefault != nil {
 				if result.ContextKeysDefault != override.ContextKeysDefault {
@@ -309,7 +309,7 @@ func TestProperty_ConfigurationMergeConsistency(t *testing.T) {
 					return false
 				}
 			}
-			
+
 			return true
 		},
 		genValidConfig(),
@@ -330,66 +330,66 @@ func configsEqual(a, b types.Config) bool {
 			return false
 		}
 	}
-	
+
 	// Compare Format
 	if a.Format.String() != b.Format.String() {
 		return false
 	}
-	
+
 	// Compare DevMode
 	if a.DevMode != b.DevMode {
 		return false
 	}
-	
+
 	// Compare DevFlavor
 	if a.DevFlavor.String() != b.DevFlavor.String() {
 		return false
 	}
-	
+
 	// Compare OtelTracingEnabled
 	if a.OtelTracingEnabled != b.OtelTracingEnabled {
 		return false
 	}
-	
+
 	// Compare OtelLoggerName
 	if a.OtelLoggerName != b.OtelLoggerName {
 		return false
 	}
-	
+
 	// Compare Output
 	if a.Output.String() != b.Output.String() {
 		return false
 	}
-	
+
 	// Compare OtelServiceName
 	if a.OtelServiceName != b.OtelServiceName {
 		return false
 	}
-	
+
 	// Compare SetAsDefault
 	if a.SetAsDefault != b.SetAsDefault {
 		return false
 	}
-	
+
 	// Compare ContextKeys length
 	if len(a.ContextKeys) != len(b.ContextKeys) {
 		return false
 	}
-	
+
 	// Compare ContextKeys elements
 	for i := range a.ContextKeys {
 		if a.ContextKeys[i] != b.ContextKeys[i] {
 			return false
 		}
 	}
-	
+
 	// Compare ContextKeysDefault
 	if a.ContextKeysDefault != b.ContextKeysDefault {
 		return false
 	}
-	
+
 	// Note: We don't compare OutputStream because io.Writer is an interface
 	// and may not be directly comparable
-	
+
 	return true
 }

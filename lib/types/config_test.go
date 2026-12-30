@@ -8,6 +8,7 @@ import (
 
 // TestConfig_Validate_NilLevel tests validation when Level is nil
 func TestConfig_Validate_NilLevel(t *testing.T) {
+	t.Parallel()
 	config := Config{
 		Level:  nil, // Invalid
 		Output: OutputConsole,
@@ -26,6 +27,7 @@ func TestConfig_Validate_NilLevel(t *testing.T) {
 
 // TestConfig_Validate_MissingOutput tests validation when Output is zero value
 func TestConfig_Validate_MissingOutput(t *testing.T) {
+	t.Parallel()
 	config := Config{
 		Level:  slog.LevelInfo,
 		Output: OutputType{}, // Invalid - zero value
@@ -44,6 +46,7 @@ func TestConfig_Validate_MissingOutput(t *testing.T) {
 
 // TestConfig_Validate_EmptyOtelLoggerName tests validation when OtelLoggerName is empty with OTEL mode
 func TestConfig_Validate_EmptyOtelLoggerName(t *testing.T) {
+	t.Parallel()
 	config := Config{
 		Level:           slog.LevelInfo,
 		Output:          OutputOtel,
@@ -64,6 +67,7 @@ func TestConfig_Validate_EmptyOtelLoggerName(t *testing.T) {
 
 // TestConfig_Validate_EmptyOtelServiceName tests validation when OtelServiceName is empty with OTEL mode
 func TestConfig_Validate_EmptyOtelServiceName(t *testing.T) {
+	t.Parallel()
 	config := Config{
 		Level:           slog.LevelInfo,
 		Output:          OutputOtel,
@@ -84,6 +88,7 @@ func TestConfig_Validate_EmptyOtelServiceName(t *testing.T) {
 
 // TestConfig_Validate_EmptyOtelFieldsWithFanout tests validation when OTEL fields are empty with Fanout mode
 func TestConfig_Validate_EmptyOtelFieldsWithFanout(t *testing.T) {
+	t.Parallel()
 	config := Config{
 		Level:           slog.LevelInfo,
 		Output:          OutputFanout,
@@ -104,11 +109,12 @@ func TestConfig_Validate_EmptyOtelFieldsWithFanout(t *testing.T) {
 
 // TestConfig_Validate_ContextKeysDefaultWithoutKeys tests validation when ContextKeysDefault is set without ContextKeys
 func TestConfig_Validate_ContextKeysDefaultWithoutKeys(t *testing.T) {
+	t.Parallel()
 	config := Config{
 		Level:              slog.LevelInfo,
 		Output:             OutputConsole,
 		ContextKeysDefault: "default-value", // Invalid without ContextKeys
-		ContextKeys:        []interface{}{}, // Empty
+		ContextKeys:        []any{},         // Empty
 	}
 
 	err := config.Validate()
@@ -124,6 +130,7 @@ func TestConfig_Validate_ContextKeysDefaultWithoutKeys(t *testing.T) {
 
 // TestConfig_Validate_ContextKeysDefaultWithNilKeys tests validation when ContextKeysDefault is set with nil ContextKeys
 func TestConfig_Validate_ContextKeysDefaultWithNilKeys(t *testing.T) {
+	t.Parallel()
 	config := Config{
 		Level:              slog.LevelInfo,
 		Output:             OutputConsole,
@@ -144,6 +151,7 @@ func TestConfig_Validate_ContextKeysDefaultWithNilKeys(t *testing.T) {
 
 // TestConfig_Validate_ValidConsoleConfig tests validation with valid Console configuration
 func TestConfig_Validate_ValidConsoleConfig(t *testing.T) {
+	t.Parallel()
 	config := Config{
 		Level:  slog.LevelInfo,
 		Output: OutputConsole,
@@ -157,6 +165,7 @@ func TestConfig_Validate_ValidConsoleConfig(t *testing.T) {
 
 // TestConfig_Validate_ValidOtelConfig tests validation with valid OTEL configuration
 func TestConfig_Validate_ValidOtelConfig(t *testing.T) {
+	t.Parallel()
 	config := Config{
 		Level:           slog.LevelInfo,
 		Output:          OutputOtel,
@@ -172,6 +181,7 @@ func TestConfig_Validate_ValidOtelConfig(t *testing.T) {
 
 // TestConfig_Validate_ValidFanoutConfig tests validation with valid Fanout configuration
 func TestConfig_Validate_ValidFanoutConfig(t *testing.T) {
+	t.Parallel()
 	config := Config{
 		Level:           slog.LevelInfo,
 		Output:          OutputFanout,
@@ -187,10 +197,11 @@ func TestConfig_Validate_ValidFanoutConfig(t *testing.T) {
 
 // TestConfig_Validate_ValidContextKeys tests validation with valid ContextKeys configuration
 func TestConfig_Validate_ValidContextKeys(t *testing.T) {
+	t.Parallel()
 	config := Config{
 		Level:              slog.LevelInfo,
 		Output:             OutputConsole,
-		ContextKeys:        []interface{}{"key1", "key2"},
+		ContextKeys:        []any{"key1", "key2"},
 		ContextKeysDefault: "default-value",
 	}
 
@@ -202,6 +213,7 @@ func TestConfig_Validate_ValidContextKeys(t *testing.T) {
 
 // TestConfig_Validate_MultipleErrors tests that validation returns multiple errors
 func TestConfig_Validate_MultipleErrors(t *testing.T) {
+	t.Parallel()
 	config := Config{
 		Level:  nil,          // Error 1
 		Output: OutputType{}, // Error 2
@@ -225,6 +237,7 @@ func TestConfig_Validate_MultipleErrors(t *testing.T) {
 
 // TestValidationError_Error tests the ValidationError.Error() method
 func TestValidationError_Error(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name     string
 		err      ValidationError
@@ -271,6 +284,7 @@ func TestValidationError_Error(t *testing.T) {
 
 // TestFieldError_Error tests the FieldError.Error() method
 func TestFieldError_Error(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name     string
 		err      FieldError

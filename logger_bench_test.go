@@ -11,7 +11,7 @@ import (
 
 // BenchmarkLogger_Info benchmarks basic Info logging calls
 func BenchmarkLogger_Info(b *testing.B) {
-	ctx := context.Background()
+	ctx := b.Context()
 	var buf bytes.Buffer
 
 	config := types.Config{
@@ -27,15 +27,14 @@ func BenchmarkLogger_Info(b *testing.B) {
 		b.Fatalf("Failed to initialize logger: %v", err)
 	}
 
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for i := 0; b.Loop(); i++ {
 		logger.Info("test message", "key", "value", "iteration", i)
 	}
 }
 
 // BenchmarkLogger_Debug benchmarks Debug logging calls
 func BenchmarkLogger_Debug(b *testing.B) {
-	ctx := context.Background()
+	ctx := b.Context()
 	var buf bytes.Buffer
 
 	config := types.Config{
@@ -51,15 +50,14 @@ func BenchmarkLogger_Debug(b *testing.B) {
 		b.Fatalf("Failed to initialize logger: %v", err)
 	}
 
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for i := 0; b.Loop(); i++ {
 		logger.Debug("test message", "key", "value", "iteration", i)
 	}
 }
 
 // BenchmarkLogger_Error benchmarks Error logging calls
 func BenchmarkLogger_Error(b *testing.B) {
-	ctx := context.Background()
+	ctx := b.Context()
 	var buf bytes.Buffer
 
 	config := types.Config{
@@ -75,15 +73,14 @@ func BenchmarkLogger_Error(b *testing.B) {
 		b.Fatalf("Failed to initialize logger: %v", err)
 	}
 
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for i := 0; b.Loop(); i++ {
 		logger.Error("test message", "key", "value", "iteration", i)
 	}
 }
 
 // BenchmarkLogger_ConsoleJSON benchmarks logging with console output in JSON format
 func BenchmarkLogger_ConsoleJSON(b *testing.B) {
-	ctx := context.Background()
+	ctx := b.Context()
 	var buf bytes.Buffer
 
 	config := types.Config{
@@ -99,15 +96,14 @@ func BenchmarkLogger_ConsoleJSON(b *testing.B) {
 		b.Fatalf("Failed to initialize logger: %v", err)
 	}
 
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for i := 0; b.Loop(); i++ {
 		logger.Info("test message", "key", "value")
 	}
 }
 
 // BenchmarkLogger_ConsoleText benchmarks logging with console output in text format
 func BenchmarkLogger_ConsoleText(b *testing.B) {
-	ctx := context.Background()
+	ctx := b.Context()
 	var buf bytes.Buffer
 
 	config := types.Config{
@@ -123,15 +119,14 @@ func BenchmarkLogger_ConsoleText(b *testing.B) {
 		b.Fatalf("Failed to initialize logger: %v", err)
 	}
 
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for i := 0; b.Loop(); i++ {
 		logger.Info("test message", "key", "value")
 	}
 }
 
 // BenchmarkLogger_DevMode benchmarks logging with development mode enabled
 func BenchmarkLogger_DevMode(b *testing.B) {
-	ctx := context.Background()
+	ctx := b.Context()
 	var buf bytes.Buffer
 
 	config := types.Config{
@@ -149,8 +144,7 @@ func BenchmarkLogger_DevMode(b *testing.B) {
 		b.Fatalf("Failed to initialize logger: %v", err)
 	}
 
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for i := 0; b.Loop(); i++ {
 		logger.Info("test message", "key", "value")
 	}
 }
@@ -165,11 +159,11 @@ func BenchmarkLogger_WithContextExtraction(b *testing.B) {
 		Output:             types.OutputConsole,
 		OutputStream:       &buf,
 		SetAsDefault:       false,
-		ContextKeys:        []interface{}{"request_id", "user_id"},
+		ContextKeys:        []any{"request_id", "user_id"},
 		ContextKeysDefault: "unknown",
 	}
 
-	ctx := context.Background()
+	ctx := b.Context()
 	ctx = context.WithValue(ctx, "request_id", "req-123")
 	ctx = context.WithValue(ctx, "user_id", "user-456")
 
@@ -178,15 +172,14 @@ func BenchmarkLogger_WithContextExtraction(b *testing.B) {
 		b.Fatalf("Failed to initialize logger: %v", err)
 	}
 
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for i := 0; b.Loop(); i++ {
 		logger.InfoContext(ctx, "test message", "key", "value")
 	}
 }
 
 // BenchmarkLogger_WithoutContextExtraction benchmarks logging without context extraction for comparison
 func BenchmarkLogger_WithoutContextExtraction(b *testing.B) {
-	ctx := context.Background()
+	ctx := b.Context()
 	var buf bytes.Buffer
 
 	config := types.Config{
@@ -202,15 +195,14 @@ func BenchmarkLogger_WithoutContextExtraction(b *testing.B) {
 		b.Fatalf("Failed to initialize logger: %v", err)
 	}
 
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for i := 0; b.Loop(); i++ {
 		logger.InfoContext(ctx, "test message", "key", "value")
 	}
 }
 
 // BenchmarkLogger_FilteredDebug benchmarks Debug calls when level is set to Info (filtered out)
 func BenchmarkLogger_FilteredDebug(b *testing.B) {
-	ctx := context.Background()
+	ctx := b.Context()
 	var buf bytes.Buffer
 
 	config := types.Config{
@@ -226,15 +218,14 @@ func BenchmarkLogger_FilteredDebug(b *testing.B) {
 		b.Fatalf("Failed to initialize logger: %v", err)
 	}
 
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for i := 0; b.Loop(); i++ {
 		logger.Debug("test message", "key", "value", "iteration", i)
 	}
 }
 
 // BenchmarkLogger_NonFilteredDebug benchmarks Debug calls when level is set to Debug (not filtered)
 func BenchmarkLogger_NonFilteredDebug(b *testing.B) {
-	ctx := context.Background()
+	ctx := b.Context()
 	var buf bytes.Buffer
 
 	config := types.Config{
@@ -250,15 +241,14 @@ func BenchmarkLogger_NonFilteredDebug(b *testing.B) {
 		b.Fatalf("Failed to initialize logger: %v", err)
 	}
 
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for i := 0; b.Loop(); i++ {
 		logger.Debug("test message", "key", "value", "iteration", i)
 	}
 }
 
 // BenchmarkLogger_FilteredInfo benchmarks Info calls when level is set to Error (filtered out)
 func BenchmarkLogger_FilteredInfo(b *testing.B) {
-	ctx := context.Background()
+	ctx := b.Context()
 	var buf bytes.Buffer
 
 	config := types.Config{
@@ -274,15 +264,14 @@ func BenchmarkLogger_FilteredInfo(b *testing.B) {
 		b.Fatalf("Failed to initialize logger: %v", err)
 	}
 
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for i := 0; b.Loop(); i++ {
 		logger.Info("test message", "key", "value", "iteration", i)
 	}
 }
 
 // BenchmarkLogger_NonFilteredInfo benchmarks Info calls when level is set to Info (not filtered)
 func BenchmarkLogger_NonFilteredInfo(b *testing.B) {
-	ctx := context.Background()
+	ctx := b.Context()
 	var buf bytes.Buffer
 
 	config := types.Config{
@@ -298,8 +287,7 @@ func BenchmarkLogger_NonFilteredInfo(b *testing.B) {
 		b.Fatalf("Failed to initialize logger: %v", err)
 	}
 
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for i := 0; b.Loop(); i++ {
 		logger.Info("test message", "key", "value", "iteration", i)
 	}
 }
@@ -307,7 +295,7 @@ func BenchmarkLogger_NonFilteredInfo(b *testing.B) {
 // BenchmarkLogger_FilteredWithExpensiveOperation benchmarks filtered logs with expensive operations
 // This demonstrates that expensive operations in log arguments are still evaluated even when filtered
 func BenchmarkLogger_FilteredWithExpensiveOperation(b *testing.B) {
-	ctx := context.Background()
+	ctx := b.Context()
 	var buf bytes.Buffer
 
 	config := types.Config{
@@ -326,14 +314,13 @@ func BenchmarkLogger_FilteredWithExpensiveOperation(b *testing.B) {
 	expensiveFunc := func() string {
 		// Simulate expensive operation
 		result := ""
-		for i := 0; i < 100; i++ {
+		for range 100 {
 			result += "x"
 		}
 		return result
 	}
 
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for i := 0; b.Loop(); i++ {
 		logger.Debug("test message", "expensive", expensiveFunc())
 	}
 }
@@ -341,7 +328,7 @@ func BenchmarkLogger_FilteredWithExpensiveOperation(b *testing.B) {
 // BenchmarkLogger_FilteredWithEnabledCheck benchmarks filtered logs with Enabled() check
 // This demonstrates the proper way to avoid expensive operations for filtered logs
 func BenchmarkLogger_FilteredWithEnabledCheck(b *testing.B) {
-	ctx := context.Background()
+	ctx := b.Context()
 	var buf bytes.Buffer
 
 	config := types.Config{
@@ -360,14 +347,13 @@ func BenchmarkLogger_FilteredWithEnabledCheck(b *testing.B) {
 	expensiveFunc := func() string {
 		// Simulate expensive operation
 		result := ""
-		for i := 0; i < 100; i++ {
+		for range 100 {
 			result += "x"
 		}
 		return result
 	}
 
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for i := 0; b.Loop(); i++ {
 		if logger.Enabled(ctx, slog.LevelDebug) {
 			logger.Debug("test message", "expensive", expensiveFunc())
 		}
@@ -376,7 +362,7 @@ func BenchmarkLogger_FilteredWithEnabledCheck(b *testing.B) {
 
 // BenchmarkLogger_ConcurrentLogging benchmarks concurrent logging from multiple goroutines
 func BenchmarkLogger_ConcurrentLogging(b *testing.B) {
-	ctx := context.Background()
+	ctx := b.Context()
 	var buf bytes.Buffer
 
 	config := types.Config{
@@ -392,7 +378,6 @@ func BenchmarkLogger_ConcurrentLogging(b *testing.B) {
 		b.Fatalf("Failed to initialize logger: %v", err)
 	}
 
-	b.ResetTimer()
 	b.RunParallel(func(pb *testing.PB) {
 		i := 0
 		for pb.Next() {
@@ -412,11 +397,11 @@ func BenchmarkLogger_ConcurrentLoggingWithContext(b *testing.B) {
 		Output:             types.OutputConsole,
 		OutputStream:       &buf,
 		SetAsDefault:       false,
-		ContextKeys:        []interface{}{"request_id"},
+		ContextKeys:        []any{"request_id"},
 		ContextKeysDefault: "unknown",
 	}
 
-	ctx := context.Background()
+	ctx := b.Context()
 	ctx = context.WithValue(ctx, "request_id", "req-123")
 
 	_, logger, err := Init(ctx, config)
@@ -424,7 +409,6 @@ func BenchmarkLogger_ConcurrentLoggingWithContext(b *testing.B) {
 		b.Fatalf("Failed to initialize logger: %v", err)
 	}
 
-	b.ResetTimer()
 	b.RunParallel(func(pb *testing.PB) {
 		i := 0
 		for pb.Next() {
@@ -436,7 +420,7 @@ func BenchmarkLogger_ConcurrentLoggingWithContext(b *testing.B) {
 
 // BenchmarkLogger_ConcurrentLevelChanges benchmarks concurrent logging with dynamic level changes
 func BenchmarkLogger_ConcurrentLevelChanges(b *testing.B) {
-	ctx := context.Background()
+	ctx := b.Context()
 	var buf bytes.Buffer
 
 	config := types.Config{
@@ -454,7 +438,6 @@ func BenchmarkLogger_ConcurrentLevelChanges(b *testing.B) {
 
 	levelAccessor := GetLogLevelAccessor()
 
-	b.ResetTimer()
 	b.RunParallel(func(pb *testing.PB) {
 		i := 0
 		for pb.Next() {
@@ -474,7 +457,7 @@ func BenchmarkLogger_ConcurrentLevelChanges(b *testing.B) {
 
 // BenchmarkLogger_ConcurrentMixedLevels benchmarks concurrent logging with different log levels
 func BenchmarkLogger_ConcurrentMixedLevels(b *testing.B) {
-	ctx := context.Background()
+	ctx := b.Context()
 	var buf bytes.Buffer
 
 	config := types.Config{
@@ -490,7 +473,6 @@ func BenchmarkLogger_ConcurrentMixedLevels(b *testing.B) {
 		b.Fatalf("Failed to initialize logger: %v", err)
 	}
 
-	b.ResetTimer()
 	b.RunParallel(func(pb *testing.PB) {
 		i := 0
 		for pb.Next() {
@@ -512,7 +494,7 @@ func BenchmarkLogger_ConcurrentMixedLevels(b *testing.B) {
 // BenchmarkLogger_ConcurrentWithHighContention benchmarks concurrent logging with high contention
 // This uses a smaller buffer to increase lock contention
 func BenchmarkLogger_ConcurrentWithHighContention(b *testing.B) {
-	ctx := context.Background()
+	ctx := b.Context()
 	var buf bytes.Buffer
 
 	config := types.Config{
@@ -528,7 +510,6 @@ func BenchmarkLogger_ConcurrentWithHighContention(b *testing.B) {
 		b.Fatalf("Failed to initialize logger: %v", err)
 	}
 
-	b.ResetTimer()
 	b.SetParallelism(100) // Increase parallelism to create more contention
 	b.RunParallel(func(pb *testing.PB) {
 		i := 0
@@ -541,7 +522,7 @@ func BenchmarkLogger_ConcurrentWithHighContention(b *testing.B) {
 
 // BenchmarkLogger_SingleGoroutine benchmarks single-threaded logging for comparison
 func BenchmarkLogger_SingleGoroutine(b *testing.B) {
-	ctx := context.Background()
+	ctx := b.Context()
 	var buf bytes.Buffer
 
 	config := types.Config{
@@ -557,8 +538,7 @@ func BenchmarkLogger_SingleGoroutine(b *testing.B) {
 		b.Fatalf("Failed to initialize logger: %v", err)
 	}
 
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for i := 0; b.Loop(); i++ {
 		logger.Info("test message", "key", "value", "iteration", i)
 	}
 }
@@ -566,7 +546,7 @@ func BenchmarkLogger_SingleGoroutine(b *testing.B) {
 // BenchmarkLogger_LockContention measures lock contention specifically in concurrent logging
 // This benchmark increases parallelism to create more contention on shared resources
 func BenchmarkLogger_LockContention(b *testing.B) {
-	ctx := context.Background()
+	ctx := b.Context()
 	var buf bytes.Buffer
 
 	config := types.Config{
@@ -583,7 +563,6 @@ func BenchmarkLogger_LockContention(b *testing.B) {
 	}
 
 	// Use higher parallelism to increase lock contention
-	b.ResetTimer()
 	b.SetParallelism(200) // Higher parallelism to stress locks
 	b.RunParallel(func(pb *testing.PB) {
 		i := 0
@@ -606,12 +585,12 @@ func BenchmarkLogger_LockContentionWithContext(b *testing.B) {
 		Output:             types.OutputConsole,
 		OutputStream:       &buf,
 		SetAsDefault:       false,
-		ContextKeys:        []interface{}{"request_id", "user_id", "session_id"},
+		ContextKeys:        []any{"request_id", "user_id", "session_id"},
 		ContextKeysDefault: "unknown",
 	}
 
 	// Create context with values
-	ctx := context.Background()
+	ctx := b.Context()
 	ctx = context.WithValue(ctx, "request_id", "req-123")
 	ctx = context.WithValue(ctx, "user_id", "user-456")
 	ctx = context.WithValue(ctx, "session_id", "sess-789")
@@ -622,7 +601,6 @@ func BenchmarkLogger_LockContentionWithContext(b *testing.B) {
 	}
 
 	// Use higher parallelism to increase lock contention
-	b.ResetTimer()
 	b.SetParallelism(150) // High parallelism for context extraction contention
 	b.RunParallel(func(pb *testing.PB) {
 		i := 0

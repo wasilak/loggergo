@@ -25,13 +25,13 @@ func TestProperty_ContextValueExtraction(t *testing.T) {
 			// Generate keys and values
 			keys := make([]string, numKeys)
 			values := make([]string, numKeys)
-			for i := 0; i < numKeys; i++ {
+			for i := range numKeys {
 				keys[i] = "key" + string(rune('A'+i))
 				values[i] = "value" + string(rune('A'+i))
 			}
 
 			// Create a context with the keys and values
-			ctx := context.Background()
+			ctx := t.Context()
 			for i, key := range keys {
 				ctx = context.WithValue(ctx, key, values[i])
 			}
@@ -41,7 +41,7 @@ func TestProperty_ContextValueExtraction(t *testing.T) {
 			handler := slog.NewJSONHandler(&buf, &slog.HandlerOptions{})
 
 			// Wrap with context handler
-			contextKeys := make([]interface{}, len(keys))
+			contextKeys := make([]any, len(keys))
 			for i, k := range keys {
 				contextKeys[i] = k
 			}
@@ -52,7 +52,7 @@ func TestProperty_ContextValueExtraction(t *testing.T) {
 			logger.InfoContext(ctx, "test message")
 
 			// Parse the JSON output
-			var logEntry map[string]interface{}
+			var logEntry map[string]any
 			if err := json.Unmarshal(buf.Bytes(), &logEntry); err != nil {
 				return false
 			}
@@ -83,7 +83,7 @@ func TestProperty_ContextValueTypeHandling(t *testing.T) {
 	properties.Property("different value types are formatted correctly", prop.ForAll(
 		func(valueType int) bool {
 			// Create a context with different value types
-			ctx := context.Background()
+			ctx := t.Context()
 			var key string
 			var expectedPresent bool
 
@@ -119,14 +119,14 @@ func TestProperty_ContextValueTypeHandling(t *testing.T) {
 			handler := slog.NewJSONHandler(&buf, &slog.HandlerOptions{})
 
 			// Wrap with context handler
-			contextHandler := NewCustomContextAttributeHandler(handler, []interface{}{key}, nil)
+			contextHandler := NewCustomContextAttributeHandler(handler, []any{key}, nil)
 
 			// Create a logger and log a message
 			logger := slog.New(contextHandler)
 			logger.InfoContext(ctx, "test message")
 
 			// Parse the JSON output
-			var logEntry map[string]interface{}
+			var logEntry map[string]any
 			if err := json.Unmarshal(buf.Bytes(), &logEntry); err != nil {
 				return false
 			}

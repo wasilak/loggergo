@@ -13,28 +13,26 @@ import (
 func TestConcurrentGetConfig(t *testing.T) {
 	// Initialize with a known config
 	InitConfig()
-	
+
 	var wg sync.WaitGroup
 	numGoroutines := 100
-	
+
 	// Launch multiple goroutines that read config concurrently
-	for i := 0; i < numGoroutines; i++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			
+	for range numGoroutines {
+		wg.Go(func() {
+
 			// Perform multiple read operations
-			for j := 0; j < 100; j++ {
+			for range 100 {
 				config := GetConfig()
-				
+
 				// Verify we got a valid config
 				if config.Level == nil {
 					t.Error("GetConfig returned config with nil Level")
 				}
 			}
-		}()
+		})
 	}
-	
+
 	wg.Wait()
 }
 
@@ -42,16 +40,16 @@ func TestConcurrentGetConfig(t *testing.T) {
 func TestConcurrentSetConfig(t *testing.T) {
 	// Initialize with a known config
 	InitConfig()
-	
+
 	var wg sync.WaitGroup
 	numGoroutines := 50
-	
+
 	// Launch multiple goroutines that write config concurrently
-	for i := 0; i < numGoroutines; i++ {
+	for i := range numGoroutines {
 		wg.Add(1)
 		go func(idx int) {
 			defer wg.Done()
-			
+
 			// Create a unique config for this goroutine
 			config := types.Config{
 				Level:           slog.LevelInfo,
@@ -60,16 +58,16 @@ func TestConcurrentSetConfig(t *testing.T) {
 				OtelLoggerName:  "test-logger",
 				OtelServiceName: "test-service",
 			}
-			
+
 			// Perform multiple write operations
-			for j := 0; j < 10; j++ {
+			for range 10 {
 				SetConfig(config)
 			}
 		}(i)
 	}
-	
+
 	wg.Wait()
-	
+
 	// Verify we can still read the config after concurrent writes
 	config := GetConfig()
 	if config.Level == nil {
@@ -81,34 +79,32 @@ func TestConcurrentSetConfig(t *testing.T) {
 func TestMixedReadWriteOperations(t *testing.T) {
 	// Initialize with a known config
 	InitConfig()
-	
+
 	var wg sync.WaitGroup
 	numReaders := 50
 	numWriters := 25
-	
+
 	// Launch reader goroutines
-	for i := 0; i < numReaders; i++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			
-			for j := 0; j < 100; j++ {
+	for range numReaders {
+		wg.Go(func() {
+
+			for range 100 {
 				config := GetConfig()
-				
+
 				// Verify we got a valid config
 				if config.Level == nil {
 					t.Error("GetConfig returned config with nil Level during mixed operations")
 				}
 			}
-		}()
+		})
 	}
-	
+
 	// Launch writer goroutines
-	for i := 0; i < numWriters; i++ {
+	for i := range numWriters {
 		wg.Add(1)
 		go func(idx int) {
 			defer wg.Done()
-			
+
 			config := types.Config{
 				Level:           slog.LevelInfo,
 				Format:          types.LogFormatJSON,
@@ -116,15 +112,15 @@ func TestMixedReadWriteOperations(t *testing.T) {
 				OtelLoggerName:  "test-logger",
 				OtelServiceName: "test-service",
 			}
-			
-			for j := 0; j < 50; j++ {
+
+			for range 50 {
 				SetConfig(config)
 			}
 		}(i)
 	}
-	
+
 	wg.Wait()
-	
+
 	// Final verification
 	config := GetConfig()
 	if config.Level == nil {
@@ -136,31 +132,31 @@ func TestMixedReadWriteOperations(t *testing.T) {
 func TestConcurrentMergeConfig(t *testing.T) {
 	// Initialize with a known config
 	InitConfig()
-	
+
 	var wg sync.WaitGroup
 	numGoroutines := 50
-	
+
 	// Launch multiple goroutines that merge config concurrently
-	for i := 0; i < numGoroutines; i++ {
+	for i := range numGoroutines {
 		wg.Add(1)
 		go func(idx int) {
 			defer wg.Done()
-			
+
 			override := types.Config{
 				Level:           slog.LevelDebug,
 				Output:          types.OutputConsole,
 				OtelLoggerName:  "merged-logger",
 				OtelServiceName: "merged-service",
 			}
-			
-			for j := 0; j < 10; j++ {
+
+			for range 10 {
 				_ = MergeConfig(override)
 			}
 		}(i)
 	}
-	
+
 	wg.Wait()
-	
+
 	// Verify we can still read the config after concurrent merges
 	config := GetConfig()
 	if config.Level == nil {
@@ -172,21 +168,19 @@ func TestConcurrentMergeConfig(t *testing.T) {
 func TestConcurrentInitConfig(t *testing.T) {
 	var wg sync.WaitGroup
 	numGoroutines := 50
-	
+
 	// Launch multiple goroutines that initialize config concurrently
-	for i := 0; i < numGoroutines; i++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			
-			for j := 0; j < 10; j++ {
+	for range numGoroutines {
+		wg.Go(func() {
+
+			for range 10 {
 				InitConfig()
 			}
-		}()
+		})
 	}
-	
+
 	wg.Wait()
-	
+
 	// Verify the config is in a valid state
 	config := GetConfig()
 	if config.Level == nil {
@@ -210,15 +204,15 @@ func TestMergeConfig_AllZeroValues(t *testing.T) {
 		Output:             types.OutputConsole,
 		OtelServiceName:    "base-service",
 		SetAsDefault:       true,
-		ContextKeys:        []interface{}{"key1", "key2"},
+		ContextKeys:        []any{"key1", "key2"},
 		ContextKeysDefault: "default-value",
 	}
 	SetConfig(base)
-	
+
 	// Merge with all zero values
 	override := types.Config{}
 	result := MergeConfig(override)
-	
+
 	// Non-boolean base values should be preserved (zero values ignored)
 	if result.Level.Level() != slog.LevelInfo {
 		t.Errorf("Expected Level to be Info, got %v", result.Level.Level())
@@ -244,7 +238,7 @@ func TestMergeConfig_AllZeroValues(t *testing.T) {
 	if result.ContextKeysDefault != "default-value" {
 		t.Errorf("Expected ContextKeysDefault to be 'default-value', got %v", result.ContextKeysDefault)
 	}
-	
+
 	// Boolean fields: false (zero value) overrides true when different
 	// This is expected behavior - we can't distinguish "not set" from "set to false"
 	if result.DevMode {
@@ -271,11 +265,11 @@ func TestMergeConfig_AllNonZeroValues(t *testing.T) {
 		Output:             types.OutputConsole,
 		OtelServiceName:    "base-service",
 		SetAsDefault:       true,
-		ContextKeys:        []interface{}{"key1"},
+		ContextKeys:        []any{"key1"},
 		ContextKeysDefault: "base-default",
 	}
 	SetConfig(base)
-	
+
 	// Merge with all non-zero values
 	override := types.Config{
 		Level:              slog.LevelDebug,
@@ -287,11 +281,11 @@ func TestMergeConfig_AllNonZeroValues(t *testing.T) {
 		Output:             types.OutputOtel,
 		OtelServiceName:    "override-service",
 		SetAsDefault:       false,
-		ContextKeys:        []interface{}{"key2", "key3"},
+		ContextKeys:        []any{"key2", "key3"},
 		ContextKeysDefault: "override-default",
 	}
 	result := MergeConfig(override)
-	
+
 	// All override values should be used
 	if result.Level.Level() != slog.LevelDebug {
 		t.Errorf("Expected Level to be Debug, got %v", result.Level.Level())
@@ -343,15 +337,15 @@ func TestMergeConfig_PartialOverrides(t *testing.T) {
 		SetAsDefault:       true,
 	}
 	SetConfig(base)
-	
+
 	// Merge with partial overrides (only some fields set)
 	override := types.Config{
-		Level:           slog.LevelDebug,
-		OtelLoggerName:  "override-logger",
-		DevMode:         false,
+		Level:          slog.LevelDebug,
+		OtelLoggerName: "override-logger",
+		DevMode:        false,
 	}
 	result := MergeConfig(override)
-	
+
 	// Override values should be used where provided
 	if result.Level.Level() != slog.LevelDebug {
 		t.Errorf("Expected Level to be Debug, got %v", result.Level.Level())
@@ -362,7 +356,7 @@ func TestMergeConfig_PartialOverrides(t *testing.T) {
 	if result.DevMode {
 		t.Error("Expected DevMode to be false")
 	}
-	
+
 	// Base values should be preserved where not overridden (non-boolean fields)
 	if result.Format.String() != types.LogFormatJSON.String() {
 		t.Errorf("Expected Format to be JSON, got %v", result.Format.String())
@@ -376,7 +370,7 @@ func TestMergeConfig_PartialOverrides(t *testing.T) {
 	if result.OtelServiceName != "base-service" {
 		t.Errorf("Expected OtelServiceName to be 'base-service', got %v", result.OtelServiceName)
 	}
-	
+
 	// Boolean fields: false (zero value) overrides true when different
 	// OtelTracingEnabled and SetAsDefault are not in override, so they get zero value (false)
 	// which overrides the base true value
@@ -391,55 +385,55 @@ func TestMergeConfig_PartialOverrides(t *testing.T) {
 // TestMergeConfig_BooleanFieldMerging tests boolean field merge logic
 func TestMergeConfig_BooleanFieldMerging(t *testing.T) {
 	tests := []struct {
-		name                string
-		baseDevMode         bool
-		baseOtelEnabled     bool
-		baseSetAsDefault    bool
-		overrideDevMode     bool
-		overrideOtelEnabled bool
+		name                 string
+		baseDevMode          bool
+		baseOtelEnabled      bool
+		baseSetAsDefault     bool
+		overrideDevMode      bool
+		overrideOtelEnabled  bool
 		overrideSetAsDefault bool
-		expectDevMode       bool
-		expectOtelEnabled   bool
-		expectSetAsDefault  bool
+		expectDevMode        bool
+		expectOtelEnabled    bool
+		expectSetAsDefault   bool
 	}{
 		{
-			name:                "false overrides true",
-			baseDevMode:         true,
-			baseOtelEnabled:     true,
-			baseSetAsDefault:    true,
-			overrideDevMode:     false,
-			overrideOtelEnabled: false,
+			name:                 "false overrides true",
+			baseDevMode:          true,
+			baseOtelEnabled:      true,
+			baseSetAsDefault:     true,
+			overrideDevMode:      false,
+			overrideOtelEnabled:  false,
 			overrideSetAsDefault: false,
-			expectDevMode:       false,
-			expectOtelEnabled:   false,
-			expectSetAsDefault:  false,
+			expectDevMode:        false,
+			expectOtelEnabled:    false,
+			expectSetAsDefault:   false,
 		},
 		{
-			name:                "true overrides false",
-			baseDevMode:         false,
-			baseOtelEnabled:     false,
-			baseSetAsDefault:    false,
-			overrideDevMode:     true,
-			overrideOtelEnabled: true,
+			name:                 "true overrides false",
+			baseDevMode:          false,
+			baseOtelEnabled:      false,
+			baseSetAsDefault:     false,
+			overrideDevMode:      true,
+			overrideOtelEnabled:  true,
 			overrideSetAsDefault: true,
-			expectDevMode:       true,
-			expectOtelEnabled:   true,
-			expectSetAsDefault:  true,
+			expectDevMode:        true,
+			expectOtelEnabled:    true,
+			expectSetAsDefault:   true,
 		},
 		{
-			name:                "same values preserved",
-			baseDevMode:         true,
-			baseOtelEnabled:     false,
-			baseSetAsDefault:    true,
-			overrideDevMode:     true,
-			overrideOtelEnabled: false,
+			name:                 "same values preserved",
+			baseDevMode:          true,
+			baseOtelEnabled:      false,
+			baseSetAsDefault:     true,
+			overrideDevMode:      true,
+			overrideOtelEnabled:  false,
 			overrideSetAsDefault: true,
-			expectDevMode:       true,
-			expectOtelEnabled:   false,
-			expectSetAsDefault:  true,
+			expectDevMode:        true,
+			expectOtelEnabled:    false,
+			expectSetAsDefault:   true,
 		},
 	}
-	
+
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// Set base config
@@ -454,7 +448,7 @@ func TestMergeConfig_BooleanFieldMerging(t *testing.T) {
 				OtelServiceName:    "test-service",
 			}
 			SetConfig(base)
-			
+
 			// Merge with override
 			override := types.Config{
 				DevMode:            tt.overrideDevMode,
@@ -462,7 +456,7 @@ func TestMergeConfig_BooleanFieldMerging(t *testing.T) {
 				SetAsDefault:       tt.overrideSetAsDefault,
 			}
 			result := MergeConfig(override)
-			
+
 			// Verify boolean fields
 			if result.DevMode != tt.expectDevMode {
 				t.Errorf("Expected DevMode to be %v, got %v", tt.expectDevMode, result.DevMode)
@@ -485,40 +479,40 @@ func Example_mergeConfigBooleanBehavior() {
 		Level:              slog.LevelInfo,
 		Format:             types.LogFormatJSON,
 		Output:             types.OutputConsole,
-		DevMode:            true,  // Base has DevMode enabled
+		DevMode:            true, // Base has DevMode enabled
 		OtelTracingEnabled: true,
 		SetAsDefault:       true,
 		OtelLoggerName:     "test-logger",
 		OtelServiceName:    "test-service",
 	}
 	SetConfig(base)
-	
+
 	// PROBLEM: Partial override without explicitly setting boolean fields
 	// This will unintentionally change DevMode from true to false!
 	problemOverride := types.Config{
-		Level: slog.LevelDebug,  // Only want to change the level
+		Level: slog.LevelDebug, // Only want to change the level
 		// DevMode not set - defaults to false and will override base's true!
 	}
 	problemResult := MergeConfig(problemOverride)
-	
+
 	// DevMode is now false (unexpected!)
 	fmt.Printf("Problem - DevMode after merge: %v\n", problemResult.DevMode)
-	
+
 	// SOLUTION: Explicitly set boolean fields you want to preserve
 	correctOverride := types.Config{
-		Level:              slog.LevelDebug,  // Change the level
-		DevMode:            true,             // Explicitly preserve DevMode
-		OtelTracingEnabled: true,             // Explicitly preserve OtelTracingEnabled
-		SetAsDefault:       true,             // Explicitly preserve SetAsDefault
+		Level:              slog.LevelDebug, // Change the level
+		DevMode:            true,            // Explicitly preserve DevMode
+		OtelTracingEnabled: true,            // Explicitly preserve OtelTracingEnabled
+		SetAsDefault:       true,            // Explicitly preserve SetAsDefault
 	}
-	
+
 	// Reset base config
 	SetConfig(base)
 	correctResult := MergeConfig(correctOverride)
-	
+
 	// DevMode is preserved (expected!)
 	fmt.Printf("Solution - DevMode after merge: %v\n", correctResult.DevMode)
-	
+
 	// Output:
 	// Problem - DevMode after merge: false
 	// Solution - DevMode after merge: true
@@ -530,30 +524,30 @@ func TestRegisterCleanup(t *testing.T) {
 	globalConfigManager.cleanupMu.Lock()
 	globalConfigManager.cleanupFuncs = nil
 	globalConfigManager.cleanupMu.Unlock()
-	
+
 	called := false
 	cleanup := func() error {
 		called = true
 		return nil
 	}
-	
+
 	RegisterCleanup(cleanup)
-	
+
 	// Verify cleanup function was registered
 	globalConfigManager.cleanupMu.Lock()
 	count := len(globalConfigManager.cleanupFuncs)
 	globalConfigManager.cleanupMu.Unlock()
-	
+
 	if count != 1 {
 		t.Errorf("Expected 1 cleanup function, got %d", count)
 	}
-	
+
 	// Call Shutdown to execute cleanup
 	err := Shutdown()
 	if err != nil {
 		t.Errorf("Shutdown returned error: %v", err)
 	}
-	
+
 	if !called {
 		t.Error("Cleanup function was not called")
 	}
@@ -565,9 +559,9 @@ func TestShutdown_MultipleCleanups(t *testing.T) {
 	globalConfigManager.cleanupMu.Lock()
 	globalConfigManager.cleanupFuncs = nil
 	globalConfigManager.cleanupMu.Unlock()
-	
+
 	var order []int
-	
+
 	// Register cleanup functions
 	RegisterCleanup(func() error {
 		order = append(order, 1)
@@ -581,13 +575,13 @@ func TestShutdown_MultipleCleanups(t *testing.T) {
 		order = append(order, 3)
 		return nil
 	})
-	
+
 	// Call Shutdown
 	err := Shutdown()
 	if err != nil {
 		t.Errorf("Shutdown returned error: %v", err)
 	}
-	
+
 	// Verify LIFO order (3, 2, 1)
 	if len(order) != 3 {
 		t.Fatalf("Expected 3 cleanup calls, got %d", len(order))
@@ -603,9 +597,9 @@ func TestShutdown_WithErrors(t *testing.T) {
 	globalConfigManager.cleanupMu.Lock()
 	globalConfigManager.cleanupFuncs = nil
 	globalConfigManager.cleanupMu.Unlock()
-	
+
 	var called []int
-	
+
 	// Register cleanup functions, some with errors
 	RegisterCleanup(func() error {
 		called = append(called, 1)
@@ -619,20 +613,20 @@ func TestShutdown_WithErrors(t *testing.T) {
 		called = append(called, 3)
 		return fmt.Errorf("error from cleanup 3")
 	})
-	
+
 	// Call Shutdown
 	err := Shutdown()
-	
+
 	// Should return an error
 	if err == nil {
 		t.Error("Expected Shutdown to return error, got nil")
 	}
-	
+
 	// All cleanup functions should have been called despite errors
 	if len(called) != 3 {
 		t.Errorf("Expected 3 cleanup calls, got %d", len(called))
 	}
-	
+
 	// Verify LIFO order (3, 2, 1)
 	if called[0] != 3 || called[1] != 2 || called[2] != 1 {
 		t.Errorf("Expected cleanup order [3, 2, 1], got %v", called)
@@ -645,32 +639,32 @@ func TestShutdown_ClearsCleanupFunctions(t *testing.T) {
 	globalConfigManager.cleanupMu.Lock()
 	globalConfigManager.cleanupFuncs = nil
 	globalConfigManager.cleanupMu.Unlock()
-	
+
 	// Register a cleanup function
 	RegisterCleanup(func() error {
 		return nil
 	})
-	
+
 	// Verify it was registered
 	globalConfigManager.cleanupMu.Lock()
 	count := len(globalConfigManager.cleanupFuncs)
 	globalConfigManager.cleanupMu.Unlock()
-	
+
 	if count != 1 {
 		t.Errorf("Expected 1 cleanup function before Shutdown, got %d", count)
 	}
-	
+
 	// Call Shutdown
 	err := Shutdown()
 	if err != nil {
 		t.Errorf("Shutdown returned error: %v", err)
 	}
-	
+
 	// Verify cleanup functions were cleared
 	globalConfigManager.cleanupMu.Lock()
 	count = len(globalConfigManager.cleanupFuncs)
 	globalConfigManager.cleanupMu.Unlock()
-	
+
 	if count != 0 {
 		t.Errorf("Expected 0 cleanup functions after Shutdown, got %d", count)
 	}
@@ -682,33 +676,33 @@ func TestConcurrentRegisterCleanup(t *testing.T) {
 	globalConfigManager.cleanupMu.Lock()
 	globalConfigManager.cleanupFuncs = nil
 	globalConfigManager.cleanupMu.Unlock()
-	
+
 	var wg sync.WaitGroup
 	numGoroutines := 50
-	
+
 	// Launch multiple goroutines that register cleanup functions concurrently
-	for i := 0; i < numGoroutines; i++ {
+	for i := range numGoroutines {
 		wg.Add(1)
 		go func(idx int) {
 			defer wg.Done()
-			
+
 			RegisterCleanup(func() error {
 				return nil
 			})
 		}(i)
 	}
-	
+
 	wg.Wait()
-	
+
 	// Verify all cleanup functions were registered
 	globalConfigManager.cleanupMu.Lock()
 	count := len(globalConfigManager.cleanupFuncs)
 	globalConfigManager.cleanupMu.Unlock()
-	
+
 	if count != numGoroutines {
 		t.Errorf("Expected %d cleanup functions, got %d", numGoroutines, count)
 	}
-	
+
 	// Clean up
 	Shutdown()
 }
@@ -719,7 +713,7 @@ func TestShutdown_EmptyCleanupList(t *testing.T) {
 	globalConfigManager.cleanupMu.Lock()
 	globalConfigManager.cleanupFuncs = nil
 	globalConfigManager.cleanupMu.Unlock()
-	
+
 	// Call Shutdown with no cleanup functions
 	err := Shutdown()
 	if err != nil {

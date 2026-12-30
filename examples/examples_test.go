@@ -21,7 +21,7 @@ func TestAllExamplesCompile(t *testing.T) {
 			cmd := exec.Command("go", "build", "-o", "/dev/null", example)
 			var stderr bytes.Buffer
 			cmd.Stderr = &stderr
-			
+
 			if err := cmd.Run(); err != nil {
 				t.Fatalf("example failed to compile: %v\nstderr: %s", err, stderr.String())
 			}
@@ -33,13 +33,13 @@ func TestAllExamplesCompile(t *testing.T) {
 func TestSimpleExampleRuns(t *testing.T) {
 	cmd := exec.Command("go", "run", "github.com/wasilak/loggergo/examples/simple",
 		"-log-level=info", "-log-format=json")
-	
+
 	// Set a timeout to prevent hanging
 	done := make(chan error, 1)
 	go func() {
 		done <- cmd.Run()
 	}()
-	
+
 	select {
 	case err := <-done:
 		if err != nil {
@@ -53,13 +53,13 @@ func TestSimpleExampleRuns(t *testing.T) {
 // TestContextExampleRuns verifies that the context example runs without errors
 func TestContextExampleRuns(t *testing.T) {
 	cmd := exec.Command("go", "run", "github.com/wasilak/loggergo/examples/context")
-	
+
 	// Set a timeout to prevent hanging
 	done := make(chan error, 1)
 	go func() {
 		done <- cmd.Run()
 	}()
-	
+
 	select {
 	case err := <-done:
 		if err != nil {
@@ -73,13 +73,13 @@ func TestContextExampleRuns(t *testing.T) {
 // TestAdvancedExampleRuns verifies that the advanced example runs without errors
 func TestAdvancedExampleRuns(t *testing.T) {
 	cmd := exec.Command("go", "run", "github.com/wasilak/loggergo/examples/advanced")
-	
+
 	// Set a timeout to prevent hanging
 	done := make(chan error, 1)
 	go func() {
 		done <- cmd.Run()
 	}()
-	
+
 	select {
 	case err := <-done:
 		if err != nil {
@@ -94,13 +94,13 @@ func TestAdvancedExampleRuns(t *testing.T) {
 // Note: This may fail gracefully if OTEL endpoint is not configured
 func TestOtelExampleRuns(t *testing.T) {
 	cmd := exec.Command("go", "run", "github.com/wasilak/loggergo/examples/otel")
-	
+
 	// Set a timeout to prevent hanging
 	done := make(chan error, 1)
 	go func() {
 		done <- cmd.Run()
 	}()
-	
+
 	select {
 	case err := <-done:
 		if err != nil {

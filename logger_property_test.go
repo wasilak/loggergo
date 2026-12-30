@@ -2,7 +2,10 @@ package loggergo
 
 import (
 	"context"
+	"errors"
+	"io"
 	"log/slog"
+	"slices"
 	"sync"
 	"testing"
 
@@ -29,14 +32,11 @@ func TestProperty_NoPanicsOnInvalidState(t *testing.T) {
 				}
 			}()
 
-			ctx := context.Background()
-			_, _, err := Init(ctx, config)
-			
-			// We don't care if it returns an error (that's expected for invalid configs)
-			// We only care that it doesn't panic
-			_ = err
-			
-			return true
+			// Init recovers its own panics into an InitError, so check for that stage too.
+			_, _, err := Init(t.Context(), config)
+
+			var initErr *types.InitError
+			return !(errors.As(err, &initErr) && initErr.Stage == "panic_recovery")
 		},
 		genAnyConfig(),
 	))
@@ -72,11 +72,11 @@ func TestProperty_NoPanicsOnInvalidState(t *testing.T) {
 			record.Level = slog.LevelInfo
 			record.Message = "test"
 			err := handler.Handle(ctx, record)
-			
+
 			// We don't care if it returns an error
 			// We only care that it doesn't panic
 			_ = err
-			
+
 			return true
 		},
 		gen.Bool(),
@@ -98,12 +98,12 @@ func genAnyConfig() gopter.Gen {
 		genAnyOutput(),
 		gen.AnyString(),
 		gen.Bool(),
-	).Map(func(values []interface{}) types.Config {
+	).Map(func(values []any) types.Config {
 		var level slog.Leveler
 		if values[0] != nil {
 			level = values[0].(slog.Leveler)
 		}
-		
+
 		return types.Config{
 			Level:              level,
 			Format:             values[1].(types.LogFormat),
@@ -113,8 +113,9 @@ func genAnyConfig() gopter.Gen {
 			OtelLoggerName:     values[5].(string),
 			Output:             values[6].(types.OutputType),
 			OtelServiceName:    values[7].(string),
-			SetAsDefault:       values[8].(bool),
-			ContextKeys:        []interface{}{},
+			SetAsDefault:       false, // keep the global slog default untouched across iterations
+			OutputStream:       io.Discard,
+			ContextKeys:        []any{},
 			ContextKeysDefault: nil,
 		}
 	})
@@ -162,8 +163,8 @@ func genAnyOutput() gopter.Gen {
 }
 
 // interfaceSlice converts a string slice to an interface slice
-func interfaceSlice(strs []string) []interface{} {
-	result := make([]interface{}, len(strs))
+func interfaceSlice(strs []string) []any {
+	result := make([]any, len(strs))
 	for i, s := range strs {
 		result[i] = s
 	}
@@ -189,12 +190,13 @@ func TestProperty_ConcurrentLoggingSafety(t *testing.T) {
 			}
 
 			// Initialize logger
-			ctx := context.Background()
+			ctx := t.Context()
 			config := types.Config{
 				Level:        slog.LevelInfo,
 				Format:       types.LogFormatJSON,
 				Output:       types.OutputConsole,
 				SetAsDefault: false,
+				OutputStream: io.Discard,
 			}
 
 			_, logger, err := Init(ctx, config)
@@ -209,7 +211,7 @@ func TestProperty_ConcurrentLoggingSafety(t *testing.T) {
 
 			// Launch concurrent goroutines that log
 			done := make(chan bool, numGoroutines)
-			for i := 0; i < numGoroutines; i++ {
+			for i := range numGoroutines {
 				go func(id int) {
 					defer func() {
 						if r := recover(); r != nil {
@@ -221,14 +223,14 @@ func TestProperty_ConcurrentLoggingSafety(t *testing.T) {
 						done <- true
 					}()
 
-					for j := 0; j < numIterations; j++ {
+					for j := range numIterations {
 						logger.Info("test message", "goroutine", id, "iteration", j)
 					}
 				}(i)
 			}
 
 			// Wait for all goroutines
-			for i := 0; i < numGoroutines; i++ {
+			for range numGoroutines {
 				<-done
 			}
 
@@ -260,12 +262,13 @@ func TestProperty_AtomicLevelChanges(t *testing.T) {
 			}
 
 			// Initialize logger
-			ctx := context.Background()
+			ctx := t.Context()
 			config := types.Config{
 				Level:        slog.LevelInfo,
 				Format:       types.LogFormatJSON,
 				Output:       types.OutputConsole,
 				SetAsDefault: false,
+				OutputStream: io.Discard,
 			}
 
 			_, logger, err := Init(ctx, config)
@@ -289,7 +292,7 @@ func TestProperty_AtomicLevelChanges(t *testing.T) {
 
 			// Launch concurrent goroutines that change levels and log
 			done := make(chan bool, numGoroutines)
-			for i := 0; i < numGoroutines; i++ {
+			for i := range numGoroutines {
 				go func(id int) {
 					defer func() {
 						if r := recover(); r != nil {
@@ -301,7 +304,7 @@ func TestProperty_AtomicLevelChanges(t *testing.T) {
 						done <- true
 					}()
 
-					for j := 0; j < numIterations; j++ {
+					for j := range numIterations {
 						// Change level
 						newLevel := levels[j%len(levels)]
 						levelVar.Set(newLevel)
@@ -314,19 +317,13 @@ func TestProperty_AtomicLevelChanges(t *testing.T) {
 			}
 
 			// Wait for all goroutines
-			for i := 0; i < numGoroutines; i++ {
+			for range numGoroutines {
 				<-done
 			}
 
 			// Verify we can still read the level (it should be one of the valid levels)
 			finalLevel := levelVar.Level()
-			validLevel := false
-			for _, level := range levels {
-				if finalLevel == level {
-					validLevel = true
-					break
-				}
-			}
+			validLevel := slices.Contains(levels, finalLevel)
 
 			return !panicked && validLevel
 		},
@@ -360,7 +357,7 @@ func TestProperty_ConcurrentInitializationSafety(t *testing.T) {
 
 			// Launch concurrent Init calls
 			done := make(chan bool, numGoroutines)
-			for i := 0; i < numGoroutines; i++ {
+			for i := range numGoroutines {
 				go func(id int) {
 					defer func() {
 						if r := recover(); r != nil {
@@ -372,12 +369,13 @@ func TestProperty_ConcurrentInitializationSafety(t *testing.T) {
 						done <- true
 					}()
 
-					ctx := context.Background()
+					ctx := t.Context()
 					config := types.Config{
 						Level:        slog.LevelInfo,
 						Format:       types.LogFormatJSON,
 						Output:       types.OutputConsole,
 						SetAsDefault: false,
+						OutputStream: io.Discard,
 					}
 
 					_, logger, err := Init(ctx, config)
@@ -395,7 +393,7 @@ func TestProperty_ConcurrentInitializationSafety(t *testing.T) {
 			}
 
 			// Wait for all goroutines
-			for i := 0; i < numGoroutines; i++ {
+			for range numGoroutines {
 				<-done
 			}
 

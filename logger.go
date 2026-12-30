@@ -250,7 +250,7 @@ func GetConfig() types.Config {
 //	    panic(err)
 //	}
 //	defer loggergo.Shutdown()
-//	
+//
 //	// Use logger...
 func Shutdown() error {
 	return lib.Shutdown()

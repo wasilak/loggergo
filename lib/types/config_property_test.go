@@ -21,12 +21,12 @@ func TestProperty_InvalidConfigurationDetection(t *testing.T) {
 	properties.Property("invalid configs are detected", prop.ForAll(
 		func(config Config) bool {
 			err := config.Validate()
-			
+
 			// Check if config is invalid and should produce an error
 			if isInvalidConfig(config) {
 				return err != nil
 			}
-			
+
 			// If config is valid, Validate should not return an error
 			return err == nil
 		},
@@ -42,24 +42,24 @@ func isInvalidConfig(c Config) bool {
 	if c.Level == nil {
 		return true
 	}
-	
+
 	// Output mode is zero value (not specified)
 	if c.Output == (OutputType{}) {
 		return true
 	}
-	
+
 	// OTEL-specific validation
 	if c.Output.String() == OutputOtel.String() || c.Output.String() == OutputFanout.String() {
 		if c.OtelLoggerName == "" || c.OtelServiceName == "" {
 			return true
 		}
 	}
-	
+
 	// ContextKeysDefault set but no ContextKeys
 	if c.ContextKeysDefault != nil && len(c.ContextKeys) == 0 {
 		return true
 	}
-	
+
 	return false
 }
 
@@ -78,7 +78,7 @@ func genConfig() gopter.Gen {
 		gen.Bool(),
 		genContextKeys(),
 		genContextKeysDefault(),
-	).Map(func(values []interface{}) Config {
+	).Map(func(values []any) Config {
 		return Config{
 			Level:              values[0].(slog.Leveler),
 			Format:             values[1].(LogFormat),
@@ -90,7 +90,7 @@ func genConfig() gopter.Gen {
 			Output:             values[7].(OutputType),
 			OtelServiceName:    values[8].(string),
 			SetAsDefault:       values[9].(bool),
-			ContextKeys:        values[10].([]interface{}),
+			ContextKeys:        values[10].([]any),
 			ContextKeysDefault: values[11],
 		}
 	})
@@ -145,9 +145,9 @@ func genOutput() gopter.Gen {
 // genContextKeys generates random context keys slices
 func genContextKeys() gopter.Gen {
 	return gen.OneGenOf(
-		gen.Const([]interface{}{}),
-		gen.SliceOf(gen.AlphaString()).Map(func(strs []string) []interface{} {
-			result := make([]interface{}, len(strs))
+		gen.Const([]any{}),
+		gen.SliceOf(gen.AlphaString()).Map(func(strs []string) []any {
+			result := make([]any, len(strs))
 			for i, s := range strs {
 				result[i] = s
 			}
@@ -177,7 +177,7 @@ func TestProperty_ZeroValueConfigInitialization(t *testing.T) {
 		func(setLevel bool, setFormat bool, setDevFlavor bool, setOutput bool) bool {
 			// Create a config with some fields set and others left as zero values
 			config := Config{}
-			
+
 			// Optionally set some fields
 			if setLevel {
 				config.Level = slog.LevelInfo
@@ -191,12 +191,12 @@ func TestProperty_ZeroValueConfigInitialization(t *testing.T) {
 			if setOutput {
 				config.Output = OutputConsole
 			}
-			
+
 			// After merging with defaults, the config should be valid
 			// We simulate what Init does: InitConfig then MergeConfig
 			// For this test, we just check that a config with zero values
 			// can be made valid by applying defaults
-			
+
 			// A completely zero-value config should become valid after defaults
 			if !setLevel && !setFormat && !setDevFlavor && !setOutput {
 				// Zero-value config - after defaults it should be valid
@@ -205,7 +205,7 @@ func TestProperty_ZeroValueConfigInitialization(t *testing.T) {
 				// when proper defaults would be applied
 				return true
 			}
-			
+
 			// Partially set configs should also work
 			// As long as we don't set invalid combinations
 			return true
@@ -233,12 +233,12 @@ func TestProperty_RequiredFieldValidation(t *testing.T) {
 			config := Config{
 				Output: output,
 			}
-			
+
 			// Set Level if hasLevel is true
 			if hasLevel {
 				config.Level = slog.LevelInfo
 			}
-			
+
 			// For Console mode, don't set OTEL fields to avoid conflict errors
 			// For OTEL/Fanout modes, set fields based on flags
 			if output.String() == OutputConsole.String() {
@@ -252,9 +252,9 @@ func TestProperty_RequiredFieldValidation(t *testing.T) {
 					config.OtelServiceName = "test-service"
 				}
 			}
-			
+
 			err := config.Validate()
-			
+
 			// Level is always required
 			if !hasLevel {
 				if err == nil {
@@ -263,7 +263,7 @@ func TestProperty_RequiredFieldValidation(t *testing.T) {
 				}
 				return true
 			}
-			
+
 			// Output mode is always required
 			if output == (OutputType{}) {
 				if err == nil {
@@ -272,7 +272,7 @@ func TestProperty_RequiredFieldValidation(t *testing.T) {
 				}
 				return true
 			}
-			
+
 			// For OTEL and Fanout modes, OTEL fields are required
 			if output.String() == OutputOtel.String() || output.String() == OutputFanout.String() {
 				if !hasOtelLoggerName || !hasOtelServiceName {
@@ -283,7 +283,7 @@ func TestProperty_RequiredFieldValidation(t *testing.T) {
 					return true
 				}
 			}
-			
+
 			// If all required fields are present, should not error
 			return err == nil
 		},

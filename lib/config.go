@@ -22,10 +22,10 @@ import (
 
 // configManager provides thread-safe access to the global configuration
 type configManager struct {
-	mu            sync.RWMutex
-	config        types.Config
-	cleanupFuncs  []func() error
-	cleanupMu     sync.Mutex
+	mu           sync.RWMutex
+	config       types.Config
+	cleanupFuncs []func() error
+	cleanupMu    sync.Mutex
 }
 
 // globalConfigManager is the singleton instance for configuration management
@@ -42,7 +42,7 @@ var globalConfigManager = &configManager{}
 func InitConfig() {
 	globalConfigManager.mu.Lock()
 	defer globalConfigManager.mu.Unlock()
-	
+
 	globalConfigManager.config = types.Config{
 		Level:              slog.LevelInfo,
 		Format:             types.LogFormatJSON,
@@ -111,29 +111,30 @@ func SetConfig(config types.Config) {
 //   - For enum fields (Format, DevFlavor, Output), zero values are ignored
 //
 // IMPORTANT - Boolean Field Behavior:
-//   Boolean fields (DevMode, OtelTracingEnabled, SetAsDefault) have special behavior
-//   because Go cannot distinguish between "not set" and "explicitly set to false".
-//   
-//   When creating a partial override Config:
-//     - If you don't set a boolean field, it defaults to false
-//     - This false value WILL override a true value in the base config
-//     - This is counterintuitive but unavoidable without using pointer booleans
-//   
-//   Example Problem:
-//     base := Config{DevMode: true, Level: slog.LevelInfo}
-//     override := Config{Level: slog.LevelDebug}  // DevMode not set, defaults to false
-//     result := MergeConfig(override)
-//     // result.DevMode is now false (not true as you might expect!)
-//   
-//   Workaround:
-//     To preserve boolean values when doing partial overrides, you must explicitly
-//     set them in the override config:
-//     override := Config{Level: slog.LevelDebug, DevMode: true}  // Explicitly preserve DevMode
-//   
-//   Best Practice:
-//     - For full config replacement: use SetConfig() directly
-//     - For partial overrides: explicitly set all boolean fields you want to preserve
-//     - Consider using InitConfig() + SetConfig() instead of MergeConfig() for clarity
+//
+//	Boolean fields (DevMode, OtelTracingEnabled, SetAsDefault) have special behavior
+//	because Go cannot distinguish between "not set" and "explicitly set to false".
+//
+//	When creating a partial override Config:
+//	  - If you don't set a boolean field, it defaults to false
+//	  - This false value WILL override a true value in the base config
+//	  - This is counterintuitive but unavoidable without using pointer booleans
+//
+//	Example Problem:
+//	  base := Config{DevMode: true, Level: slog.LevelInfo}
+//	  override := Config{Level: slog.LevelDebug}  // DevMode not set, defaults to false
+//	  result := MergeConfig(override)
+//	  // result.DevMode is now false (not true as you might expect!)
+//
+//	Workaround:
+//	  To preserve boolean values when doing partial overrides, you must explicitly
+//	  set them in the override config:
+//	  override := Config{Level: slog.LevelDebug, DevMode: true}  // Explicitly preserve DevMode
+//
+//	Best Practice:
+//	  - For full config replacement: use SetConfig() directly
+//	  - For partial overrides: explicitly set all boolean fields you want to preserve
+//	  - Consider using InitConfig() + SetConfig() instead of MergeConfig() for clarity
 func MergeConfig(override types.Config) types.Config {
 	libConfig := GetConfig()
 
@@ -188,7 +189,7 @@ func MergeConfig(override types.Config) types.Config {
 
 	// Save the merged config back to the global config manager
 	SetConfig(libConfig)
-	
+
 	return libConfig
 }
 
@@ -233,27 +234,27 @@ func RegisterCleanup(cleanup func() error) {
 //	    panic(err)
 //	}
 //	defer loggergo.Shutdown()
-//	
+//
 //	// Use logger...
 func Shutdown() error {
 	globalConfigManager.cleanupMu.Lock()
 	defer globalConfigManager.cleanupMu.Unlock()
-	
+
 	var errors []error
-	
+
 	// Call cleanup functions in reverse order (LIFO)
 	for i := len(globalConfigManager.cleanupFuncs) - 1; i >= 0; i-- {
 		if err := globalConfigManager.cleanupFuncs[i](); err != nil {
 			errors = append(errors, err)
 		}
 	}
-	
+
 	// Clear cleanup functions after execution
 	globalConfigManager.cleanupFuncs = nil
-	
+
 	if len(errors) > 0 {
 		return fmt.Errorf("shutdown errors: %v", errors)
 	}
-	
+
 	return nil
 }

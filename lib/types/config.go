@@ -32,7 +32,7 @@ func (e *ValidationError) Error() string {
 	if len(e.Errors) == 1 {
 		return fmt.Sprintf("configuration validation failed: %s", e.Errors[0].Error())
 	}
-	return fmt.Sprintf("configuration validation failed with %d errors: %s (and %d more)", 
+	return fmt.Sprintf("configuration validation failed with %d errors: %s (and %d more)",
 		len(e.Errors), e.Errors[0].Error(), len(e.Errors)-1)
 }
 
