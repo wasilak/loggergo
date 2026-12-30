@@ -184,8 +184,8 @@ logger.Info("This won't be logged anymore")
 | `DevMode` | `bool` | `false` | Enable development mode with pretty output |
 | `DevFlavor` | `DevFlavor` | `DevFlavorTint` | Dev format flavor (Tint, Slogor, Devslog) |
 | `OutputStream` | `io.Writer` | `os.Stdout` | Output destination |
-| `SetAsDefault` | `bool` | `true` | Register as `slog.Default()` |
-| `OtelTracingEnabled` | `bool` | `true` | Enable OTEL tracing |
+| `SetAsDefault` | `bool` | `false` | Register as `slog.Default()` (must be set to `true` explicitly) |
+| `OtelTracingEnabled` | `bool` | `false` | Enable OTEL tracing (must be set to `true` explicitly) |
 | `OtelLoggerName` | `string` | `"my/pkg/name"` | OTEL logger name (required for OTEL/Fanout) |
 | `OtelServiceName` | `string` | `"my-service"` | OTEL service name (required for OTEL/Fanout) |
 | `ContextKeys` | `[]interface{}` | `[]` | Keys to extract from context |
@@ -193,18 +193,17 @@ logger.Info("This won't be logged anymore")
 
 ### Configuration Validation
 
-All configurations are automatically validated before initialization:
+`Init` merges your `Config` over the defaults and then validates the result. Unset `Level`, `Output`, `OtelLoggerName` and `OtelServiceName` are filled from the defaults, so they do not fail. Contradictory input does:
 
 ```go
 config := loggergo.Config{
-    Level:  nil, // Invalid: Level cannot be nil
-    Output: loggergo.Types.OutputOtel,
-    // Missing: OtelLoggerName and OtelServiceName required for OTEL
+    Level:              slog.LevelInfo,
+    ContextKeysDefault: "unknown", // Invalid: needs ContextKeys
 }
 
 ctx, logger, err := loggergo.Init(ctx, config)
 if err != nil {
-    // err will be *types.InitError with detailed validation failures
+    // err is a *types.InitError (Stage "validation") wrapping a *types.ValidationError
     fmt.Printf("Configuration error: %v\n", err)
 }
 ```
@@ -261,60 +260,10 @@ logger.InfoContext(ctx, "message")
 config := loggergo.Config{
     Level: slog.LevelWarn, // Only Warn and Error will be logged
 }
+ctx, logger, err := loggergo.Init(ctx, config)
 logger.Info("This won't appear") // Info < Warn
 logger.Error("This will appear") // Error >= Warn
 ```
-
-## Migration Guide
-
-### Migrating from v1.x to v2.0
-
-#### Breaking Changes
-
-1. **Configuration Validation**: Configs are now validated automatically. Invalid configs will return errors instead of panicking.
-
-```go
-// v1.x: Would panic on invalid config
-ctx, logger, _ := loggergo.Init(ctx, invalidConfig)
-
-// v2.0: Returns error
-ctx, logger, err := loggergo.Init(ctx, invalidConfig)
-if err != nil {
-    // Handle validation error
-}
-```
-
-2. **Error Types**: Init now returns `*types.InitError` with detailed context.
-
-```go
-// v2.0: Check error type
-if err != nil {
-    var initErr *types.InitError
-    if errors.As(err, &initErr) {
-        fmt.Printf("Failed at %s: %v\n", initErr.Stage, initErr.Cause)
-    }
-}
-```
-
-3. **Thread-Safe Config Access**: Use `GetConfig()` instead of accessing global variables.
-
-```go
-// v1.x: Direct access (not thread-safe)
-// currentLevel := lib.libConfig.Level
-
-// v2.0: Thread-safe accessor
-config := loggergo.GetConfig()
-currentLevel := config.Level
-```
-
-#### New Features in v2.0
-
-- ✅ Automatic configuration validation
-- ✅ Graceful OTEL fallback
-- ✅ Thread-safe configuration management
-- ✅ Comprehensive error handling
-- ✅ Property-based testing
-- ✅ Enhanced documentation
 
 ## Examples
 
@@ -325,58 +274,13 @@ See the [examples/](examples/) directory for complete working examples:
 - [examples/context/](examples/context/) - Context-aware logging
 - [examples/advanced/](examples/advanced/) - Advanced configuration
 
-## Migration Guide
+## Upgrade Notes
 
-### Migrating from v1.x to v2.x
+This library is on the v1 line (latest tag: v1.10.1). There is no v2.
 
-Version 2.0 introduces several improvements while maintaining backward compatibility for most use cases. Here's what you need to know:
-
-#### Breaking Changes
-
-**1. Configuration Validation**
-
-v2.0 introduces automatic configuration validation. Invalid configurations that previously failed silently or at runtime now fail early during initialization:
+- **Deprecated helpers:** `lib.DevFlavorFromString`, `lib.LogLevelFromString` and `lib.LogFormatFromString` are deprecated. Use the `types` equivalents (or `loggergo.Types.*`).
 
 ```go
-// v1.x - Invalid config might fail later or behave unexpectedly
-config := loggergo.Config{
-    // Missing required Level field
-    Output: types.OutputConsole,
-}
-ctx, logger, err := loggergo.Init(ctx, config)
-
-// v2.x - Validation catches this immediately
-config := loggergo.Config{
-    // Missing required Level field
-    Output: types.OutputConsole,
-}
-ctx, logger, err := loggergo.Init(ctx, config)
-// err will be: "configuration validation failed: Level cannot be nil"
-```
-
-**Fix:** Ensure all required fields are set:
-
-```go
-config := loggergo.Config{
-    Level:  slog.LevelInfo,  // Now required
-    Output: types.OutputConsole,
-}
-```
-
-**2. Deprecated Functions Moved**
-
-Helper functions have been moved from `lib` package to `types` package:
-
-```go
-// v1.x
-import "github.com/wasilak/loggergo/lib"
-
-flavor := lib.DevFlavorFromString("tint")
-level := lib.LogLevelFromString("info")
-format := lib.LogFormatFromString("json")
-output := lib.OutputTypeFromString("console")
-
-// v2.x - Preferred approach
 import "github.com/wasilak/loggergo/lib/types"
 
 flavor := types.DevFlavorFromString("tint")
@@ -385,113 +289,24 @@ format := types.LogFormatFromString("json")
 output := types.OutputTypeFromString("console")
 ```
 
-**Note:** The old `lib.*FromString` functions still work but are deprecated and will be removed in v3.0.
-
-**3. Error Handling Improvements**
-
-Errors now include more context and are wrapped for better debugging:
+- **Validation:** `Init` validates the merged configuration and returns a `*types.InitError`. `Level` and `Output` are not required in practice: they default to `slog.LevelInfo` and `OutputConsole`. `OtelLoggerName` and `OtelServiceName` have defaults, so validation only fails for contradictory input such as `ContextKeysDefault` without `ContextKeys`.
 
 ```go
-// v1.x - Generic error
-err := loggergo.Init(ctx, config)
-// err: "invalid configuration"
-
-// v2.x - Detailed error with context
-err := loggergo.Init(ctx, config)
-// err: "logger initialization failed at validation: Level cannot be nil"
-
-// You can unwrap to get the underlying error
-var initErr *loggergo.InitError
+ctx, logger, err := loggergo.Init(ctx, config)
+var initErr *types.InitError
 if errors.As(err, &initErr) {
     fmt.Printf("Failed at stage: %s\n", initErr.Stage)
     fmt.Printf("Cause: %v\n", initErr.Cause)
 }
 ```
 
-#### New Features
+- **Validate before Init:** `config.Validate()` checks a `Config` on its own. It does not apply defaults, so a bare `Config{}` fails it (`Level` is nil and `Output` is unset).
 
-**1. Configuration Validation Method**
+- **Configuration access:** `loggergo.GetConfig()` returns a copy of the current configuration and is safe for concurrent use. There is no public setter: pass the configuration to `Init`.
 
-You can now validate configuration before initialization:
+- **OTEL fallback:** if OTEL setup fails, `Init` prints a warning to stderr and falls back to console mode.
 
-```go
-config := loggergo.Config{
-    Level:  slog.LevelInfo,
-    Output: types.OutputConsole,
-}
-
-// Validate before using
-if err := config.Validate(); err != nil {
-    log.Fatalf("Invalid config: %v", err)
-}
-
-ctx, logger, err := loggergo.Init(ctx, config)
-```
-
-**2. Thread-Safe Configuration Access**
-
-Configuration is now protected by RWMutex for safe concurrent access:
-
-```go
-// Safe to call from multiple goroutines
-currentConfig := loggergo.GetConfig()
-
-// Safe to update from multiple goroutines
-loggergo.SetConfig(newConfig)
-```
-
-**3. Graceful OTEL Degradation**
-
-If OpenTelemetry initialization fails, the logger now falls back to console mode instead of failing completely:
-
-```go
-config := loggergo.Config{
-    Level:  slog.LevelInfo,
-    Output: types.OutputOtel,
-    OtelServiceName: "my-service",
-    // If OTEL endpoint is unreachable, falls back to console
-}
-```
-
-**4. Enhanced Context Handling**
-
-Context extraction is now more robust with nil-safety and better error handling:
-
-```go
-config := loggergo.Config{
-    Level:       slog.LevelInfo,
-    Output:      types.OutputConsole,
-    ContextKeys: []interface{}{"request_id", "user_id"},
-    ContextKeysDefault: "unknown",  // Used when key is missing
-}
-
-// Safe even with nil context
-logger.InfoContext(nil, "message")  // Won't panic
-```
-
-#### Version Compatibility Matrix
-
-| Version | Go Version | Status | Breaking Changes | Notes |
-|---------|------------|--------|------------------|-------|
-| v2.1.x  | 1.21+      | Current | None | Added migration guide |
-| v2.0.x  | 1.21+      | Stable | Configuration validation, deprecated functions | Recommended for new projects |
-| v1.x.x  | 1.20+      | Maintenance | N/A | Security fixes only |
-
-#### Recommended Migration Steps
-
-1. **Update imports** - Change `lib.*FromString` to `types.*FromString`
-2. **Add validation** - Ensure all required config fields are set
-3. **Test thoroughly** - Run `go test -race ./...` to catch any issues
-4. **Update error handling** - Take advantage of new wrapped errors
-5. **Review logs** - Check for deprecation warnings in your logs
-
-#### Getting Help
-
-If you encounter issues during migration:
-
-1. Check the [examples/](examples/) directory for updated patterns
-2. Review the [API documentation](https://pkg.go.dev/github.com/wasilak/loggergo)
-3. Open an issue on [GitHub](https://github.com/wasilak/loggergo/issues)
+- **Shutdown:** call `loggergo.Shutdown()` (or `loggergo.ShutdownContext(ctx)` to bound the wait) to flush and release OTEL providers.
 
 ## Contributing
 
