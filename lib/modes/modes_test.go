@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -146,12 +147,19 @@ func TestConsoleMode_LevelFiltering(t *testing.T) {
 }
 
 // otlpCollector is a loopback HTTP server that counts OTLP log exports.
-func otlpCollector(t *testing.T) (url string, requests *atomic.Int32, paths chan string) {
+func otlpCollector(t *testing.T) (url string, requests *atomic.Int32, paths chan string, bodies chan []byte) {
 	t.Helper()
 	requests = new(atomic.Int32)
 	paths = make(chan string, 16)
+	bodies = make(chan []byte, 16)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		requests.Add(1)
+		if b, err := io.ReadAll(r.Body); err == nil {
+			select {
+			case bodies <- b:
+			default:
+			}
+		}
 		select {
 		case paths <- r.URL.Path:
 		default:
@@ -160,16 +168,17 @@ func otlpCollector(t *testing.T) (url string, requests *atomic.Int32, paths chan
 		w.WriteHeader(http.StatusOK)
 	}))
 	t.Cleanup(srv.Close)
-	return srv.URL, requests, paths
+	return srv.URL, requests, paths, bodies
 }
 
 func TestOtelMode_ExportsViaOTLPHTTP(t *testing.T) {
-	url, requests, paths := otlpCollector(t)
+	url, requests, paths, bodies := otlpCollector(t)
 	t.Setenv("OTEL_EXPORTER_OTLP_LOGS_ENDPOINT", url+"/v1/logs")
 	t.Setenv("OTEL_EXPORTER_OTLP_LOGS_PROTOCOL", "http/protobuf")
 	t.Setenv("OTEL_EXPORTER_OTLP_PROTOCOL", "http/protobuf")
-	t.Setenv("OTEL_SERVICE_NAME", "modes-test")
-	setConfig(t, types.Config{OtelLoggerName: "modes/test", OtelServiceName: "modes-test"})
+	// The env value differs from the config value: Config.OtelServiceName must win.
+	t.Setenv("OTEL_SERVICE_NAME", "from-env")
+	setConfig(t, types.Config{OtelLoggerName: "modes/test", OtelServiceName: "from-config"})
 	t.Cleanup(func() { _ = lib.Shutdown() })
 
 	h, ctx, err := OtelMode(t.Context())
@@ -191,6 +200,14 @@ func TestOtelMode_ExportsViaOTLPHTTP(t *testing.T) {
 	}
 	if p := <-paths; p != "/v1/logs" {
 		t.Errorf("export path = %q, want /v1/logs", p)
+	}
+	// The OTLP/HTTP payload is protobuf; the resource attribute value is plain bytes in it.
+	body := <-bodies
+	if !bytes.Contains(body, []byte("service.name")) || !bytes.Contains(body, []byte("from-config")) {
+		t.Errorf("payload has no service.name=from-config resource attribute")
+	}
+	if bytes.Contains(body, []byte("from-env")) {
+		t.Errorf("payload carries service name from env, Config.OtelServiceName was ignored")
 	}
 }
 

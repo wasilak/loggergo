@@ -67,7 +67,7 @@ type Config = types.Config
 // It validates the configuration, creates the appropriate handler based on the output mode,
 // and returns the updated context, configured logger, and any error encountered.
 //
-// The logger is automatically set as slog.Default() if Config.SetAsDefault is true (default).
+// The logger is automatically set as slog.Default() only if Config.SetAsDefault is true (the zero value is false).
 //
 // Parameters:
 //   - ctx: The context to use for initialization and OTEL setup
@@ -124,12 +124,15 @@ func Init(ctx context.Context, config types.Config, additionalAttrs ...any) (ret
 	var defaultHandler slog.Handler
 	var err error
 
+	prevConfig := lib.GetConfig()
 	lib.InitConfig()
 	lib.MergeConfig(config)
 
 	// Validate configuration before initialization
 	cfg := lib.GetConfig()
 	if err := cfg.Validate(); err != nil {
+		// Do not leave the rejected configuration in the global config.
+		lib.SetConfig(prevConfig)
 		return ctx, nil, &types.InitError{
 			Stage:  "validation",
 			Cause:  err,
@@ -141,7 +144,7 @@ func Init(ctx context.Context, config types.Config, additionalAttrs ...any) (ret
 
 	opts := slog.HandlerOptions{
 		Level:     logLevel,
-		AddSource: lib.GetConfig().Level == slog.LevelDebug,
+		AddSource: lib.GetConfig().Level.Level() == slog.LevelDebug,
 	}
 
 	switch lib.GetConfig().Output {
@@ -261,4 +264,18 @@ func GetConfig() types.Config {
 //	// Use logger...
 func Shutdown() error {
 	return lib.Shutdown()
+}
+
+// ShutdownContext is like Shutdown, but ctx bounds how long OTEL providers wait to flush.
+//
+// Shutdown() passes context.Background(), so against an unreachable collector it blocks until
+// the exporter's own timeout (10 s by default). Pass a context with a deadline to cap that wait.
+//
+// Example:
+//
+//	shutdownCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+//	defer cancel()
+//	_ = loggergo.ShutdownContext(shutdownCtx)
+func ShutdownContext(ctx context.Context) error {
+	return lib.ShutdownContext(ctx)
 }

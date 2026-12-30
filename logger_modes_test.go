@@ -7,10 +7,13 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"net/http"
+	"net/http/httptest"
 	"slices"
 	"strings"
 	"testing"
 	"testing/slogtest"
+	"time"
 
 	"github.com/wasilak/loggergo/lib"
 	"github.com/wasilak/loggergo/lib/types"
@@ -439,5 +442,43 @@ func TestInit_NoAdditionalAttrs(t *testing.T) {
 	}
 	if len(rec) != 3 { // time, level, msg only
 		t.Errorf("unexpected record fields: %v", rec)
+	}
+}
+
+// hangingCollector accepts OTLP exports and never answers, like a dead collector.
+func hangingCollector(t *testing.T) {
+	t.Helper()
+	release := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case <-release:
+		case <-r.Context().Done():
+		}
+	}))
+	t.Cleanup(func() { close(release); srv.Close() })
+	t.Setenv("OTEL_EXPORTER_OTLP_LOGS_ENDPOINT", srv.URL+"/v1/logs")
+}
+
+func TestShutdownContext_HonorsDeadline(t *testing.T) {
+	preserveGlobals(t)
+	hangingCollector(t)
+	_, logger, err := Init(t.Context(), types.Config{
+		Level: slog.LevelInfo, Output: types.OutputOtel,
+		OtelLoggerName: "t/logger", OtelServiceName: "t-service",
+	})
+	if err != nil {
+		t.Fatalf("Init() error = %v", err)
+	}
+	logger.Info("never-delivered")
+
+	ctx, cancel := context.WithTimeout(t.Context(), 300*time.Millisecond)
+	defer cancel()
+	start := time.Now()
+	err = ShutdownContext(ctx)
+	if elapsed := time.Since(start); elapsed > 3*time.Second {
+		t.Errorf("ShutdownContext blocked %v, want it to return near the 300ms deadline", elapsed)
+	}
+	if err == nil {
+		t.Error("ShutdownContext() error = nil, want the deadline error from the dead collector")
 	}
 }

@@ -91,8 +91,9 @@ func (e *InitError) Unwrap() error {
 
 // Config represents the configuration options for the logger.
 //
-// All fields have sensible defaults, so a zero-value Config can be used after setting
-// the required Level field.
+// Fields left at their zero value fall back to defaults (Level: slog.LevelInfo, Format: JSON,
+// Output: Console), except the bool fields, which stay false: SetAsDefault and
+// OtelTracingEnabled must be set to true explicitly.
 //
 // Example (minimal):
 //
@@ -129,11 +130,11 @@ type Config struct {
 	DevMode            bool          `json:"dev_mode"`             // DevMode indicates whether the logger is running in development mode. Default: false. WARNING: When using MergeConfig, false will override true. To preserve a true value, explicitly set DevMode to true in the override config.
 	DevFlavor          DevFlavor     `json:"dev_flavor"`           // DevFlavor specifies the development flavor. Valid values are loggergo.DevFlavorTint, loggergo.DevFlavorSlogor, and loggergo.DevFlavorDevslog. Default: loggergo.DevFlavorTint.
 	OutputStream       io.Writer     `json:"output_stream"`        // OutputStream specifies the output stream for the logger. Default: os.Stdout.
-	OtelTracingEnabled bool          `json:"otel_enabled"`         // OtelTracingEnabled specifies whether OpenTelemetry support is enabled. Default: true. WARNING: When using MergeConfig, false will override true. To preserve a true value, explicitly set OtelTracingEnabled to true in the override config.
+	OtelTracingEnabled bool          `json:"otel_enabled"`         // OtelTracingEnabled specifies whether OpenTelemetry support is enabled. Default: false (the zero value). A zero-value Config cannot enable it, set it to true explicitly. WARNING: When using MergeConfig, false will override true.
 	OtelLoggerName     string        `json:"otel_logger_name"`     // OtelLoggerName specifies the name of the logger for OpenTelemetry. Default: "my/pkg/name". Required when Output is OutputOtel or OutputFanout.
 	Output             OutputType    `json:"output"`               // Output specifies the type of output for the logger. Valid values are loggergo.OutputConsole, loggergo.OutputOtel, and loggergo.OutputFanout. Default: loggergo.OutputConsole.
 	OtelServiceName    string        `json:"otel_service_name"`    // OtelServiceName specifies the service name for OpenTelemetry. Default: "my-service". Required when Output is OutputOtel or OutputFanout.
-	SetAsDefault       bool          `json:"set_as_default"`       // SetAsDefault specifies whether the logger should be set as the default logger. Default: true. WARNING: When using MergeConfig, false will override true. To preserve a true value, explicitly set SetAsDefault to true in the override config.
+	SetAsDefault       bool          `json:"set_as_default"`       // SetAsDefault specifies whether the logger should be set as the default logger. Default: false (the zero value). A zero-value Config does not replace slog.Default(), set it to true explicitly. WARNING: When using MergeConfig, false will override true.
 	ContextKeys        []interface{} `json:"context_keys"`         // ContextKeys specifies the keys to be added to log from context. Default: empty slice.
 	ContextKeysDefault interface{}   `json:"context_keys_default"` // ContextKeysDefault specifies the default value for the context keys if not found in the context. Default: nil.
 }

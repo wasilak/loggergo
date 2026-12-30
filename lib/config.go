@@ -12,6 +12,7 @@
 package lib
 
 import (
+	"context"
 	"fmt"
 	"log/slog"
 	"os"
@@ -24,7 +25,7 @@ import (
 type configManager struct {
 	mu           sync.RWMutex
 	config       types.Config
-	cleanupFuncs []func() error
+	cleanupFuncs []func(context.Context) error
 	cleanupMu    sync.Mutex
 }
 
@@ -208,6 +209,12 @@ func MergeConfig(override types.Config) types.Config {
 //	    return provider.Shutdown(context.Background())
 //	})
 func RegisterCleanup(cleanup func() error) {
+	RegisterCleanupContext(func(context.Context) error { return cleanup() })
+}
+
+// RegisterCleanupContext is like RegisterCleanup, but the cleanup function receives the
+// context passed to ShutdownContext, so it can stop waiting when that context ends.
+func RegisterCleanupContext(cleanup func(context.Context) error) {
 	globalConfigManager.cleanupMu.Lock()
 	defer globalConfigManager.cleanupMu.Unlock()
 	globalConfigManager.cleanupFuncs = append(globalConfigManager.cleanupFuncs, cleanup)
@@ -237,6 +244,13 @@ func RegisterCleanup(cleanup func() error) {
 //
 //	// Use logger...
 func Shutdown() error {
+	return ShutdownContext(context.Background())
+}
+
+// ShutdownContext is like Shutdown, but passes ctx to every cleanup function registered with
+// RegisterCleanupContext. Use a context with a deadline to bound the wait for an unreachable
+// OTEL collector.
+func ShutdownContext(ctx context.Context) error {
 	globalConfigManager.cleanupMu.Lock()
 	defer globalConfigManager.cleanupMu.Unlock()
 
@@ -244,7 +258,7 @@ func Shutdown() error {
 
 	// Call cleanup functions in reverse order (LIFO)
 	for i := len(globalConfigManager.cleanupFuncs) - 1; i >= 0; i-- {
-		if err := globalConfigManager.cleanupFuncs[i](); err != nil {
+		if err := globalConfigManager.cleanupFuncs[i](ctx); err != nil {
 			errors = append(errors, err)
 		}
 	}

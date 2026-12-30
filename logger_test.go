@@ -1190,3 +1190,62 @@ func TestShutdown_Idempotent(t *testing.T) {
 		t.Errorf("Third Shutdown failed: %v", err)
 	}
 }
+
+// TestInit_ZeroValueBooleans pins the documented behaviour: a zero Config does not enable
+// SetAsDefault or OtelTracingEnabled, because MergeConfig cannot tell "unset" from "false".
+func TestInit_ZeroValueBooleans(t *testing.T) {
+	preserveGlobals(t)
+	prev := slog.Default()
+	var buf bytes.Buffer
+
+	if _, _, err := Init(t.Context(), types.Config{OutputStream: &buf}); err != nil {
+		t.Fatalf("Init failed: %v", err)
+	}
+
+	cfg := GetConfig()
+	if cfg.SetAsDefault || cfg.OtelTracingEnabled {
+		t.Errorf("zero Config: SetAsDefault=%v OtelTracingEnabled=%v, want false/false", cfg.SetAsDefault, cfg.OtelTracingEnabled)
+	}
+	if slog.Default() != prev {
+		t.Error("zero Config replaced slog.Default(), SetAsDefault must be opt-in")
+	}
+}
+
+// A *slog.LevelVar at Debug must enable AddSource just like slog.LevelDebug does.
+func TestInit_AddSourceWithLevelVar(t *testing.T) {
+	for name, level := range map[string]slog.Leveler{
+		"constant": slog.LevelDebug,
+		"levelvar": func() slog.Leveler { v := new(slog.LevelVar); v.Set(slog.LevelDebug); return v }(),
+	} {
+		t.Run(name, func(t *testing.T) {
+			preserveGlobals(t)
+			var buf bytes.Buffer
+			_, logger, err := Init(t.Context(), types.Config{Level: level, OutputStream: &buf})
+			if err != nil {
+				t.Fatal(err)
+			}
+			logger.Debug("with-source")
+			if !bytes.Contains(buf.Bytes(), []byte(`"source"`)) {
+				t.Errorf("no source attribute in output: %s", buf.String())
+			}
+		})
+	}
+}
+
+// A failed Init must not leave the rejected configuration in the global config.
+func TestInit_FailedValidationKeepsPreviousConfig(t *testing.T) {
+	preserveGlobals(t)
+	var buf bytes.Buffer
+	if _, _, err := Init(t.Context(), types.Config{Level: slog.LevelWarn, OutputStream: &buf}); err != nil {
+		t.Fatal(err)
+	}
+	// ContextKeysDefault without ContextKeys fails validation.
+	_, _, err := Init(t.Context(), types.Config{Level: slog.LevelDebug, ContextKeysDefault: "x"})
+	var initErr *types.InitError
+	if !errors.As(err, &initErr) || initErr.Stage != "validation" {
+		t.Fatalf("Init() error = %v, want validation InitError", err)
+	}
+	if got := GetConfig(); got.Level.Level() != slog.LevelWarn || got.ContextKeysDefault != nil {
+		t.Errorf("global config after failed Init: Level=%v ContextKeysDefault=%v, want the previous config", got.Level, got.ContextKeysDefault)
+	}
+}
