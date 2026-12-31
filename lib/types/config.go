@@ -137,6 +137,7 @@ type Config struct {
 	SetAsDefault       bool          `json:"set_as_default"`       // SetAsDefault specifies whether the logger should be set as the default logger. Default: false (the zero value). A zero-value Config does not replace slog.Default(), set it to true explicitly. WARNING: When using MergeConfig, false will override true.
 	ContextKeys        []interface{} `json:"context_keys"`         // ContextKeys specifies the keys to be added to log from context. Default: empty slice.
 	ContextKeysDefault interface{}   `json:"context_keys_default"` // ContextKeysDefault specifies the default value for the context keys if not found in the context. Default: nil.
+	RedactKeys         []string      `json:"redact_keys"`          // RedactKeys lists attribute keys whose values are replaced with "[REDACTED]" in every log entry, including values added from the context. Keys match without regard to case, at any depth of a group. Only attribute keys are checked, not the message text or error strings. Default: empty (nothing is redacted).
 }
 
 // Validate checks if the configuration is valid and returns an error if not.

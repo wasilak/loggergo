@@ -224,6 +224,11 @@ func Init(ctx context.Context, config types.Config, additionalAttrs ...any) (ret
 		}
 	}
 
+	// Redaction sits inside the context handler, so values added from the context are redacted too.
+	if keys := lib.GetConfig().RedactKeys; len(keys) > 0 {
+		defaultHandler = newRedactHandler(defaultHandler, keys)
+	}
+
 	// The code below is creating a new CustomContextAttributeHandler with the default handler and the context keys.
 	defaultHandler = NewCustomContextAttributeHandler(defaultHandler, lib.GetConfig().ContextKeys, lib.GetConfig().ContextKeysDefault)
 

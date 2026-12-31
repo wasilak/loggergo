@@ -183,6 +183,10 @@ func MergeConfig(override types.Config) types.Config {
 		libConfig.ContextKeys = override.ContextKeys
 	}
 
+	if len(override.RedactKeys) > 0 {
+		libConfig.RedactKeys = override.RedactKeys
+	}
+
 	// Interface fields: override if non-nil
 	if override.ContextKeysDefault != nil {
 		libConfig.ContextKeysDefault = override.ContextKeysDefault

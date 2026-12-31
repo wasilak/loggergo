@@ -14,6 +14,7 @@ func TestAllExamplesCompile(t *testing.T) {
 		"github.com/wasilak/loggergo/examples/otel",
 		"github.com/wasilak/loggergo/examples/context",
 		"github.com/wasilak/loggergo/examples/advanced",
+		"github.com/wasilak/loggergo/examples/http",
 	}
 
 	for _, example := range examples {
@@ -109,5 +110,28 @@ func TestOtelExampleRuns(t *testing.T) {
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("otel example timed out")
+	}
+}
+
+// TestHTTPExampleRedactsAndAddsRequestID runs the http example and checks its log line.
+func TestHTTPExampleRedactsAndAddsRequestID(t *testing.T) {
+	cmd := exec.Command("go", "run", "github.com/wasilak/loggergo/examples/http")
+	var stdout bytes.Buffer
+	cmd.Stdout = &stdout
+
+	if err := cmd.Run(); err != nil {
+		t.Fatalf("http example failed: %v", err)
+	}
+
+	out := stdout.String()
+	for _, want := range []string{`"request_id":"req-42"`, `"password":"[REDACTED]"`, `"authorization":"[REDACTED]"`} {
+		if !bytes.Contains([]byte(out), []byte(want)) {
+			t.Errorf("output lacks %s:\n%s", want, out)
+		}
+	}
+	for _, secret := range []string{"hunter2", "abc123"} {
+		if bytes.Contains([]byte(out), []byte(secret)) {
+			t.Errorf("output leaks %q:\n%s", secret, out)
+		}
 	}
 }
