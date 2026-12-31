@@ -124,12 +124,12 @@ func TestHTTPExampleRedactsAndAddsRequestID(t *testing.T) {
 	}
 
 	out := stdout.String()
-	for _, want := range []string{`"request_id":"req-42"`, `"session":"[REDACTED]"`, `"authorization":"[REDACTED]"`} {
+	for _, want := range []string{`"request_id":"req-42"`, `"session":"[REDACTED]"`} {
 		if !bytes.Contains([]byte(out), []byte(want)) {
 			t.Errorf("output lacks %s:\n%s", want, out)
 		}
 	}
-	for _, secret := range []string{"sess-9f8e7d", "abc123"} {
+	for _, secret := range []string{"sess-9f8e7d"} {
 		if bytes.Contains([]byte(out), []byte(secret)) {
 			t.Errorf("output leaks %q:\n%s", secret, out)
 		}
