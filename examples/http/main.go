@@ -42,7 +42,7 @@ func main() {
 		// Use a string-based key type: its string form is the attribute name.
 		ContextKeys: []interface{}{requestIDKey},
 		// Values of these attributes are replaced with [REDACTED].
-		RedactKeys: []string{"authorization", "password"},
+		RedactKeys: []string{"authorization", "session"},
 	})
 	if err != nil {
 		slog.Error("logger init failed", "error", err)
@@ -54,7 +54,7 @@ func main() {
 		// Pass r.Context() to the *Context methods, or the request ID is not added.
 		logger.InfoContext(r.Context(), "login attempt",
 			"user", "ada",
-			"password", "hunter2",
+			"session", r.Header.Get("X-Session"),
 			"authorization", r.Header.Get("Authorization"),
 		)
 		w.WriteHeader(http.StatusNoContent)
@@ -66,6 +66,7 @@ func main() {
 	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, server.URL+"/login", nil)
 	req.Header.Set("X-Request-Id", "req-42")
 	req.Header.Set("Authorization", "Bearer abc123")
+	req.Header.Set("X-Session", "sess-9f8e7d")
 
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
