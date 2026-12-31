@@ -158,6 +158,17 @@ ctx = context.WithValue(ctx, requestIDKey, "req-123")
 logger.InfoContext(ctx, "Processing request")
 ```
 
+### Hiding Secrets
+
+```go
+config := loggergo.Config{
+    Level:      slog.LevelInfo,
+    RedactKeys: []string{"password", "authorization", "api_key"},
+}
+```
+
+Values of these keys become `[REDACTED]`, ignoring case, at any depth of a group, and also when they come from the context. Message text and error strings are not scanned.
+
 ### Dynamic Log Level Changes
 
 ```go
@@ -192,6 +203,7 @@ If you pass your own `*slog.LevelVar` as `Config.Level`, it is the live level: c
 | `OtelServiceName` | `string` | `"my-service"` | OTEL service name (required for OTEL/Fanout) |
 | `ContextKeys` | `[]interface{}` | `[]` | Keys to extract from context |
 | `ContextKeysDefault` | `interface{}` | `nil` | Default value for missing context keys |
+| `RedactKeys` | `[]string` | `[]` | Attribute keys whose values become `[REDACTED]` |
 
 ### Configuration Validation
 
@@ -275,10 +287,13 @@ See the [examples/](examples/) directory for complete working examples:
 - [examples/otel/](examples/otel/) - OpenTelemetry integration
 - [examples/context/](examples/context/) - Context-aware logging
 - [examples/advanced/](examples/advanced/) - Advanced configuration
+- [examples/http/](examples/http/) - `net/http` service with a request ID and redaction
+
+More: [docs/FRAMEWORKS.md](docs/FRAMEWORKS.md) (gin, echo, chi, fiber, net/http) and [docs/MODES.md](docs/MODES.md) (outputs, formats, trace correlation).
 
 ## Upgrade Notes
 
-This library is on the v1 line (latest tag: v1.10.1). There is no v2.
+This library is on the v1 line. See the [changelog](CHANGELOG.md) and the [releases](https://github.com/wasilak/loggergo/releases) for the latest tag. There is no v2.
 
 - **Deprecated helpers:** `lib.DevFlavorFromString`, `lib.LogLevelFromString` and `lib.LogFormatFromString` are deprecated. Use the `types` equivalents (or `loggergo.Types.*`).
 
